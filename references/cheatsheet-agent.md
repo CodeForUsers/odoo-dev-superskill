@@ -19,7 +19,7 @@ Quick reference for Odoo module development (v16.0 - v20.0). Strictly adhere to 
 | **20.0** | `<list>` | `invisible="state == 'draft'"` | `_read_group()` | Hoot |
 
 ## 3. Mandatory Workflow
-Prefer `odoo-superskill` when `command -v odoo-superskill` succeeds. Otherwise fall back to the matching file under `scripts/`. Copy the skill with `odoo-superskill skill install` or `npx odoo-dev-superskill`.
+Prefer `odoo-superskill` when `command -v odoo-superskill` succeeds. Otherwise fall back to the matching file under `scripts/`. Install the CLI with the GitHub wheel (`pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.3.1/odoo_superskill-1.3.1-py3-none-any.whl`) or `pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git`. Copy the skill only with `odoo-superskill skill install`.
 
 1. Detect version:
    * CLI: `odoo-superskill detect --json`
@@ -30,9 +30,12 @@ Prefer `odoo-superskill` when `command -v odoo-superskill` succeeds. Otherwise f
 3. Develop logic (models, views, security, tests).
 4. Run validation:
    * CLI: `odoo-superskill check --version <ver> --json`
+   * CLI: `odoo-superskill audit --json`
    * Fallback:
      * `python3 scripts/check_anti_patterns.py --version <ver> --json`
      * `python3 scripts/check_acls.py --json`
+     * `python3 scripts/check_rules.py --json`
+     * `python3 scripts/check_controllers.py --json`
      * `python3 scripts/check_test_coverage.py --json`
      * `python3 scripts/validate_manifest.py --json`
 5. Apply auto-fixes:

@@ -38,7 +38,12 @@
   },
   "cli": {
     "command": "odoo-superskill",
-    "install": ["pipx install .", "pip install -e ."],
+    "install": [
+      "pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.3.1/odoo_superskill-1.3.1-py3-none-any.whl",
+      "pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git",
+      "pipx install .",
+      "pip install -e ."
+    ],
     "detect_available": "command -v odoo-superskill",
     "fallback": "python3 scripts/<script>.py",
     "description": "Primary automation surface. Use odoo-superskill when it is on PATH; otherwise run the matching script under automation_scripts.",
@@ -84,6 +89,12 @@
         "args": ["path", "--version", "--json"],
         "fallback": "scripts/validate_manifest.py, scripts/check_acls.py, scripts/check_anti_patterns.py, scripts/check_test_coverage.py",
         "description": "Runs manifest, ACL, anti-pattern, and coverage checks in one command."
+      },
+      "audit": {
+        "command": "odoo-superskill audit",
+        "args": ["path", "--json"],
+        "fallback": "scripts/check_acls.py, scripts/check_rules.py, scripts/check_controllers.py, scripts/check_anti_patterns.py",
+        "description": "Runs ACL, ir.rule, controller, and anti-pattern checks in one command. Exit 1 if any check fails."
       },
       "xml": {
         "command": "odoo-superskill xml",
@@ -136,7 +147,7 @@
       "skill install": {
         "command": "odoo-superskill skill install",
         "args": ["--dest"],
-        "fallback": "npx odoo-dev-superskill",
+        "fallback": "odoo-superskill skill install",
         "description": "Copies SKILL.md, README.md, LICENSE, skill-manifest.json, pyproject.toml, src/, bin/, references, scripts, and templates into an agent skills directory."
       }
     }
@@ -177,6 +188,18 @@
       "cli": "odoo-superskill acls",
       "args": ["path", "--json"],
       "description": "Fallback for odoo-superskill acls. Scans models directory and checks that every defined model has a security access rule."
+    },
+    "check_rules": {
+      "path": "scripts/check_rules.py",
+      "cli": "odoo-superskill audit",
+      "args": ["path", "--json"],
+      "description": "Fallback for odoo-superskill audit. Checks that multi-company models have ir.rule records and that every rule has domain_force."
+    },
+    "check_controllers": {
+      "path": "scripts/check_controllers.py",
+      "cli": "odoo-superskill audit",
+      "args": ["path", "--json"],
+      "description": "Fallback for odoo-superskill audit. Walks @http.route with AST and checks auth and CSRF declarations."
     },
     "check_coverage": {
       "path": "scripts/check_test_coverage.py",
