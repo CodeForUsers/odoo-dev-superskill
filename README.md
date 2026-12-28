@@ -38,7 +38,13 @@ Version 1.3.0 ships the Python CLI `odoo-superskill` and the skill files in this
 
 ### CLI
 
-From GitHub:
+From the GitHub release:
+
+```bash
+pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.3.0/odoo_superskill-1.3.0-py3-none-any.whl
+```
+
+From the GitHub repository:
 
 ```bash
 pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git
