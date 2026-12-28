@@ -34,9 +34,15 @@ A comprehensive AI agent skill providing scaffolding, refactoring tools, and arc
 
 ## Installation
 
-Version 1.3.0 ships two local surfaces: the Python CLI `odoo-superskill` and the npm skill installer.
+Version 1.3.0 ships the Python CLI `odoo-superskill` and the skill files in this repository.
 
-### CLI (local)
+### CLI
+
+From GitHub:
+
+```bash
+pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git
+```
 
 From a clone of this repository:
 
@@ -50,15 +56,13 @@ Package metadata lives in [pyproject.toml](pyproject.toml). The Python package l
 
 ### Skill copy
 
-Copy the skill into the current workspace with either installer:
+Copy the skill into the current workspace with:
 
 ```bash
 odoo-superskill skill install
-# or
-npx odoo-dev-superskill
 ```
 
-Both commands write to `.agents/skills/odoo-dev-superskill` and copy `SKILL.md`, `README.md`, `LICENSE`, `skill-manifest.json`, `pyproject.toml`, `src/`, `bin/`, `references/`, `scripts/`, and `templates/`. Install the Python CLI with `pipx` or `pip` when agents should run `odoo-superskill`. The npm `bin` remains the skill file installer in [bin/install.js](bin/install.js).
+This writes to `.agents/skills/odoo-dev-superskill` and copies `SKILL.md`, `README.md`, `LICENSE`, `skill-manifest.json`, `pyproject.toml`, `src/`, `bin/`, `references/`, `scripts/`, and `templates/`.
 
 ### Prerequisites (for Migration Tools)
 
@@ -260,7 +264,7 @@ python3 scripts/validate_repo_consistency.py
 odoo-superskill --help
 ```
 
-`npm test` runs the unittest discovery command above. For scaffold and check smoke tests via the CLI, see `.github/workflows/ci.yml`.
+For scaffold and check smoke tests via the CLI, see `.github/workflows/ci.yml`.
 
 ## Contributing
 
