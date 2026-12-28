@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Demo Data Template — Odoo 16.0–19.0 -->
+<!-- Demo Data Template — Odoo 16.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   Demo data is loaded ONLY when the database is created with demo data enabled.

@@ -13,6 +13,7 @@ Exit codes:
     1 — One or more models are missing ACL entries.
 """
 
+import argparse
 import ast
 import csv
 import os
@@ -254,24 +255,25 @@ class AclChecker:
 
 def main():
     """Main entry point."""
-    path = os.getcwd()
-    json_output = False
+    parser = argparse.ArgumentParser(
+        description="Check that all models have ACL entries in ir.model.access.csv.",
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=os.getcwd(),
+        help="Path to the Odoo module (default: current directory)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print results as JSON",
+    )
+    args = parser.parse_args()
 
-    args = sys.argv[1:]
-    i = 0
-    while i < len(args):
-        if args[i] == "--json":
-            json_output = True
-            i += 1
-        elif not args[i].startswith("-"):
-            path = args[i]
-            i += 1
-        else:
-            i += 1
-
-    checker = AclChecker(path)
+    checker = AclChecker(args.path)
     success = checker.check()
-    checker.print_report(json_output=json_output)
+    checker.print_report(json_output=args.json)
 
     sys.exit(0 if success else 1)
 

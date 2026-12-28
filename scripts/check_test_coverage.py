@@ -15,6 +15,7 @@ Exit codes:
     1 — Insufficient test coverage.
 """
 
+import argparse
 import ast
 import os
 import re
@@ -144,7 +145,7 @@ class TestCoverageChecker:
                     base_names = []
                     for base in node.bases:
                         if isinstance(base, ast.Name):
-                            base_names.append(base.name)
+                            base_names.append(base.id)
                         elif isinstance(base, ast.Attribute):
                             base_names.append(base.attr)
 
@@ -343,24 +344,25 @@ class TestCoverageChecker:
 
 def main():
     """Main entry point."""
-    path = os.getcwd()
-    json_output = False
+    parser = argparse.ArgumentParser(
+        description="Check test coverage for an Odoo module.",
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=os.getcwd(),
+        help="Path to the Odoo module (default: current directory)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print results as JSON",
+    )
+    args = parser.parse_args()
 
-    args = sys.argv[1:]
-    i = 0
-    while i < len(args):
-        if args[i] == "--json":
-            json_output = True
-            i += 1
-        elif not args[i].startswith("-"):
-            path = args[i]
-            i += 1
-        else:
-            i += 1
-
-    checker = TestCoverageChecker(path)
+    checker = TestCoverageChecker(args.path)
     success = checker.check()
-    checker.print_report(json_output=json_output)
+    checker.print_report(json_output=args.json)
 
     sys.exit(0 if success else 1)
 

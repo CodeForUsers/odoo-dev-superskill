@@ -1,5 +1,5 @@
 /** @odoo-module **/
-// Odoo UI Tour Template — Odoo 16.0–19.0
+// Odoo UI Tour Template — Odoo 16.0-20.0
 // Replace all {{ placeholders }} with actual values.
 //
 // USAGE:

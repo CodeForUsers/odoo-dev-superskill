@@ -1,5 +1,5 @@
 /** @odoo-module **/
-// Dashboard Client Action Component (JS) — Odoo 16.0–19.0
+// Dashboard Client Action Component (JS) — Odoo 16.0-20.0
 // Replace all {{ placeholders }} with actual values.
 //
 // USAGE:

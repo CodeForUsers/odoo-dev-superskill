@@ -4,6 +4,14 @@
 Automates the porting of commits between branches.
 Usage:
     python port_addon.py --source origin/16.0 --target origin/18.0 --module my_module [--destination branch] [--format-patch] [--no-dry-run] [--verbose]
+
+By default this script does not perform a real port. If oca-port supports
+--dry-run, that flag is passed through. If oca-port does not support
+--dry-run, the script exits with code 1 and does not invoke the porting
+command.
+
+auto_migrate_full.py is the exception: it calls this script with
+--no-dry-run because that pipeline is an explicit full migration.
 """
 
 import argparse
@@ -48,19 +56,28 @@ def main():
         cmd.extend(["--destination", args.destination])
     if args.format_patch:
         cmd.append("--format-patch")
-    # Note: oca-port acts directly, so we might need to handle dry-run natively if oca-port supports it,
-    # or just assume the tool has a dry run unless otherwise specified.
-    # Actually oca-port might have a different flag set. We'll pass them as kwargs.
     if args.verbose:
         cmd.append("--verbose")
-        
+
+    help_text = subprocess.run(
+        ["oca-port", "--help"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=True,
+    )
+    help_blob = (help_text.stdout or "") + (help_text.stderr or "")
+
     if not args.no_dry_run:
-        print("⚠️ Running in DRY RUN mode (simulation). Use --no-dry-run to apply changes.")
-        # Some versions of oca-port use --dry-run
-        # If it doesn't support it natively, this script serves as a reminder
-        pass
+        if any(token.strip(".,:;") == "--dry-run" for token in help_blob.split()):
+            cmd.append("--dry-run")
+            print("Running oca-port in dry-run mode.")
+        else:
+            print("oca-port does not support --dry-run.")
+            print("Re-run with --no-dry-run only after reviewing the source and target branches.")
+            sys.exit(1)
     else:
-        print("⚠️ Executing REAL porting (--no-dry-run flag detected).")
+        print("Executing real porting because --no-dry-run was set.")
 
     try:
         subprocess.run(cmd, check=True)

@@ -1,5 +1,5 @@
 /** @odoo-module */
-// POS Custom Button Component — Odoo 16.0-19.0
+// POS Custom Button Component — Odoo 16.0-20.0
 // Replace all {{ placeholders }} with actual values.
 //
 // USAGE:

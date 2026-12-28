@@ -1,4 +1,4 @@
-# REST API Controller Template (base_rest) — Odoo 16.0–19.0
+# REST API Controller Template (base_rest) — Odoo 16.0-20.0
 # Replace all {{ placeholders }} with actual values.
 #
 # REQUIRES: 'base_rest' from OCA (https://github.com/OCA/rest-framework)

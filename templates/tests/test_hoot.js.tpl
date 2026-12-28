@@ -1,5 +1,5 @@
 /** @odoo-module **/
-// Hoot Frontend Test Template — Odoo 18.0 / 19.0
+// Hoot Frontend Test Template — Odoo 18.0-20.0
 // Replace all {{ placeholders }} with actual values.
 //
 // USAGE:

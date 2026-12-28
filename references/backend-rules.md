@@ -32,11 +32,21 @@ class SaleOrderLine(models.Model):
     price_subtotal = fields.Float(string="Subtotal", compute="_compute_price_subtotal", store=True)
     state = fields.Selection(related="order_id.state", string="Order Status", store=True)
 
-    # --- 4. Constraints and Indexes (Odoo 18.0 - 20.0) ---
-    # _sql_constraints is legacy/compatible; modern versions also allow models.Constraint / models.Index
+    # --- 4. Constraints and Indexes ---
+    # Odoo 16.0-18.0: _sql_constraints is still applied.
     _sql_constraints = [
         ("positive_quantity", "CHECK(quantity > 0)", "Quantity must be positive."),
     ]
+    # Odoo 19.0-20.0: _sql_constraints is ignored. Use models.Constraint
+    # and models.UniqueIndex instead.
+    # _positive_quantity = models.Constraint(
+    #     "CHECK(quantity > 0)",
+    #     "Quantity must be positive.",
+    # )
+    # _order_product_uniq = models.UniqueIndex(
+    #     "(order_id, product_id)",
+    #     "Product must be unique per order.",
+    # )
 
     # --- 5. Compute, inverse, and search methods (in field order) ---
     @api.depends("quantity", "price_unit")
@@ -84,16 +94,17 @@ class SaleOrderLine(models.Model):
 ```
 
 ### Domain Construction (`odoo.fields.Domain`)
-In modern Odoo (18.0 - 20.0), combine domains using `odoo.fields.Domain`:
-* Use operators `&`, `|`, `~` for inline domain logic.
-* Use `Domain.AND` and `Domain.OR` when combining lists of existing domains.
-* **Never** hand-craft `'&'` or `'|'` prefix lists manually unless working in raw XML.
-* **Never** use `expression.AND` / `expression.OR` (deprecated).
+In Odoo 19.0 and 20.0, combine domains using `odoo.fields.Domain`.
+In Odoo 16.0-18.0, list domains and `odoo.osv.expression.AND/OR` remain valid.
+* **Odoo 19.0-20.0**: use operators `&`, `|`, `~` for inline domain logic.
+* **Odoo 19.0-20.0**: use `Domain.AND` and `Domain.OR` when combining lists of existing domains.
+* **Odoo 19.0-20.0**: prefer `odoo.fields.Domain` over hand-crafted `'&'` or `'|'` prefix lists in Python. Prefix lists remain valid in raw XML and in Odoo 16.0-18.0.
+* **Odoo 19.0-20.0**: `expression.AND` / `expression.OR` are deprecated; use `Domain.AND` / `Domain.OR`. In Odoo 16.0-18.0, `odoo.osv.expression.AND/OR` remain valid.
 
 ```python
 from odoo.fields import Domain
 
-# ✅ Modern Domain composition
+# ✅ Domain composition (Odoo 19.0-20.0)
 domain = Domain([("state", "=", "sale")]) & Domain([("partner_id", "=", partner.id)])
 ```
 
@@ -265,5 +276,5 @@ Write multi-company rules or per-user access limits:
 - [ ] User-facing strings use `self.env._(...)` with static literals and keyword parameters.
 - [ ] Comments, docstrings, and strings use plain ASCII punctuation (no em dashes or curly quotes).
 - [ ] Files are opened with `odoo.tools.file_open` rather than standard `open()`.
-- [ ] Domains are combined using `odoo.fields.Domain` (&, |, ~, Domain.AND/OR).
+- [ ] In Odoo 19.0-20.0, domains are combined using `odoo.fields.Domain` (&, |, ~, Domain.AND/OR). In Odoo 16.0-18.0, list domains and `odoo.osv.expression.AND/OR` remain valid.
 - [ ] `auth="none"` endpoints verify signatures manually.

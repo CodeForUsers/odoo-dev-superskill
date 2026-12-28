@@ -109,10 +109,12 @@ def fix_states(content):
 
 def fix_tree_to_list(content):
     """Convert <tree> to <list> (Odoo 18.0+)."""
-    # Replace open tag
-    content = re.sub(r'<tree(\s|>)', r'<list\1', content)
-    # Replace closing tag
-    content = content.replace('</tree>', '</list>')
+    content = re.sub(r"<tree(\s|>)", r"<list\1", content)
+    content = content.replace("</tree>", "</list>")
+    content = content.replace("//tree", "//list")
+    content = re.sub(r'(view_mode">\s*)tree', r"\1list", content)
+    content = content.replace("tree,form", "list,form")
+    content = content.replace("form,tree", "form,list")
     return content
 
 def process_file(filepath, target_version):

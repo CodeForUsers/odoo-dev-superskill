@@ -8,16 +8,19 @@ This script searches for version clues in the following order:
 4. If nothing is found, prints a clear message asking the user to specify.
 
 Usage:
-    python detect_odoo_version.py [path_to_module_or_project]
+    python detect_odoo_version.py [path_to_module_or_project] [--json]
 
 If no path is provided, the current working directory is used.
+With --json, stdout is a single object: {"version": "16.0"} or {"version": null}.
 
 Exit codes:
     0 — Version detected successfully.
     1 — Could not detect version.
 """
 
+import argparse
 import ast
+import json
 import os
 import re
 import subprocess
@@ -207,10 +210,27 @@ def detect_odoo_version(path=None):
 
 def main():
     """Main entry point."""
-    # Parse command line arguments
-    path = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
+    parser = argparse.ArgumentParser(
+        description="Detect the Odoo version from a module's manifest or environment.",
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=os.getcwd(),
+        help="Path to the module or project (default: current directory)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print the detected version as JSON",
+    )
+    args = parser.parse_args()
 
-    version = detect_odoo_version(path)
+    version = detect_odoo_version(args.path)
+
+    if args.json:
+        print(json.dumps({"version": version}))
+        sys.exit(0 if version else 1)
 
     if version:
         print(f"Detected Odoo version: {version}")

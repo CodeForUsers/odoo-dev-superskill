@@ -11,8 +11,8 @@ This guide consolidates all ORM version differences, compatibility matrices, ver
 | **16.0** | `<tree>` | `read_group` improvements | OWL 1/2 transition | QUnit | Python 3.10+ |
 | **17.0** | `<tree>` | Safe `SQL()` wrapper | OWL 2 consolidated | QUnit | Python 3.10+ |
 | **18.0** | `<list>` (**breaking**) | `_read_group` replaces `read_group` | OWL 2 | Hoot | Python 3.10+ |
-| **19.0** | `<list>` | `_search_display_name`, GROUPING SETS | OWL 2 | Hoot | Python 3.11+ |
-| **20.0** | `<list>` | `odoo.fields.Domain`, `self.env._`, `SQL()` | OWL 2 (by feature) | Hoot | Python 3.11–3.13 |
+| **19.0** | `<list>` | `_search_display_name`, GROUPING SETS, `odoo.fields.Domain` | OWL 2 | Hoot | Python 3.11+ |
+| **20.0** | `<list>` | `self.env._`, `SQL()` | OWL 2 (by feature) | Hoot | Python 3.11–3.13 |
 
 ---
 
@@ -37,8 +37,8 @@ def _compute_display_name(self):
 ```
 
 ### Searching display_name
-* **Odoo 16.0 - 18.0**: Override `name_search()` method.
-* **Odoo 19.0 / 20.0**: `name_search()` is deprecated. Override `_search_display_name()` instead.
+* **Odoo 16.0 - 18.0**: Override `name_search()` when the default search is not enough.
+* **Odoo 19.0 / 20.0**: Prefer `_search_display_name()`. `name_search()` remains public API.
 
 ```python
 # Odoo 19.0+
@@ -63,15 +63,15 @@ results = self.env["sale.order"]._read_group(
 # Returns a list of tuples: [(partner, sum_amount_total), ...]
 ```
 
-### Domain Construction (Odoo 20.0 Strict Standard)
-* **Odoo 16.0 - 19.0**: Polish notation prefixes `['&', ...]` or deprecated `expression.AND()`.
-* **Odoo 20.0**: Combine domains using `odoo.fields.Domain`:
+### Domain Construction
+* **Odoo 16.0 - 18.0**: list domains, including prefix operators.
+* **Odoo 19.0 / 20.0**: `from odoo.fields import Domain`.
   * Use Python operators `&`, `|`, `~` for inline domains.
   * Use `Domain.AND([d1, d2])` / `Domain.OR([d1, d2])` for lists of domains.
   * `expression.AND` and `expression.OR` are deprecated.
 
 ```python
-# Odoo 20.0+
+# Odoo 19.0+
 from odoo.fields import Domain
 
 # Inline combination
@@ -183,7 +183,7 @@ def migrate(cr, version):
 - [ ] Direct references to `<tree>` tags are renamed to `<list>` (when upgrading to 18.0+).
 - [ ] View `<record>` tags have attribute `id` placed before `model`.
 - [ ] Deprecated methods like `name_get()` or `read_group()` are replaced with `_compute_display_name()` and `_read_group()`.
-- [ ] Legacy domain operations (`expression.AND`/`OR`) are converted to `odoo.fields.Domain`.
+- [ ] When targeting Odoo 19.0 or 20.0, legacy domain operations (`expression.AND`/`OR`) are converted to `odoo.fields.Domain`. In Odoo 16.0-18.0, list domains and `expression.AND`/`OR` remain valid.
 - [ ] Dynamic strings in `_()` are replaced with `self.env._("...", count=...)`.
 - [ ] Direct references to `self._cr`, `self._uid`, `self._context` are updated to `self.env.cr`, `self.env.uid`, `self.env.context`.
 - [ ] Migration scripts (pre/post) are configured under the target folder in `migrations/`.

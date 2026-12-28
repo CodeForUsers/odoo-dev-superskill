@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install package
+        run: python3 -m pip install -e .
+      - name: Validate repository consistency
+        run: python3 scripts/validate_repo_consistency.py
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: CLI help
+        run: odoo-superskill --help
+      - name: npm skill installer smoke test
+        run: |
+          mkdir -p /tmp/npm-skill
+          (cd /tmp/npm-skill && node "$GITHUB_WORKSPACE/bin/install.js")
+          python3 /tmp/npm-skill/.agents/skills/odoo-dev-superskill/scripts/validate_repo_consistency.py
+      - name: Scaffold and check smoke test
+        run: |
+          odoo-superskill scaffold --name demo_skill --title "Demo Skill" --version 16.0 --models demo.skill.record --output /tmp/scaffold16
+          odoo-superskill scaffold --name demo_skill --title "Demo Skill" --version 20.0 --models demo.skill.record --output /tmp/scaffold20
+          odoo-superskill check /tmp/scaffold16/demo_skill --version 16.0
+          odoo-superskill check /tmp/scaffold20/demo_skill --version 20.0

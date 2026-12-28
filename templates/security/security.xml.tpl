@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Security Template — Groups & Record Rules — Odoo 16.0–19.0 -->
+<!-- Security Template — Groups & Record Rules — Odoo 16.0-20.0 -->
+<!-- Odoo 16.0-18.0: res.groups uses category_id and users. -->
+<!-- Odoo 19.0-20.0: res.groups uses privilege_id (res.groups.privilege) and user_ids. -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   noupdate="0": Groups reset on module update (recommended for groups)
@@ -23,6 +25,7 @@
     <!-- ──────────────────────────────────────────────────────────────────── -->
     <data noupdate="0">
 
+        <!-- Odoo 16.0-18.0 -->
         <!-- Module category (shown in Settings → Users → Access Rights) -->
         <record id="{{ module_name }}.module_category_{{ module_name }}" model="ir.module.category">
             <field name="name">{{ module_title }}</field>
@@ -45,6 +48,29 @@
             <!-- Auto-assign admin users to manager group -->
             <field name="users" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
         </record>
+
+        <!-- Odoo 19.0-20.0:
+        <record id="{{ module_name }}.module_category_{{ module_name }}" model="ir.module.category">
+            <field name="name">{{ module_title }}</field>
+            <field name="description">{{ module_description }}</field>
+            <field name="sequence">100</field>
+        </record>
+        <record id="{{ module_name }}.privilege_{{ module_name }}" model="res.groups.privilege">
+            <field name="name">{{ module_title }}</field>
+            <field name="category_id" ref="{{ module_name }}.module_category_{{ module_name }}"/>
+        </record>
+        <record id="{{ module_name }}.group_{{ module_name }}_user" model="res.groups">
+            <field name="name">User</field>
+            <field name="privilege_id" ref="{{ module_name }}.privilege_{{ module_name }}"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        </record>
+        <record id="{{ module_name }}.group_{{ module_name }}_manager" model="res.groups">
+            <field name="name">Manager</field>
+            <field name="privilege_id" ref="{{ module_name }}.privilege_{{ module_name }}"/>
+            <field name="implied_ids" eval="[(4, ref('{{ module_name }}.group_{{ module_name }}_user'))]"/>
+            <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+        </record>
+        -->
 
     </data>
 

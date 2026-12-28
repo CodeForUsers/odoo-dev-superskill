@@ -1,4 +1,6 @@
-# Test Template — TransactionCase (Backend) — Odoo 16.0–19.0
+# Test Template — TransactionCase (Backend) — Odoo 16.0-20.0
+# Odoo 16.0-18.0: res.users uses groups_id.
+# Odoo 19.0-20.0: res.users uses group_ids.
 # Replace all {{ placeholders }} with actual values.
 #
 # USAGE:
@@ -151,7 +153,9 @@ class Test{{ ModelClassName }}(TransactionCase):
         user = self.env["res.users"].create({
             "name": "Test User",
             "login": "test_user_{{ model_underscore }}@example.com",
+            # Odoo 16.0-18.0
             "groups_id": [(4, self.env.ref("{{ module_name }}.group_{{ module_name }}_user").id)],
+            # Odoo 19.0-20.0: "group_ids": [(4, self.env.ref("{{ module_name }}.group_{{ module_name }}_user").id)],
         })
         record_as_user = self.{{ model_var }}.with_user(user)
         # Should be able to read

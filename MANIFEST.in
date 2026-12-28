@@ -1,0 +1,17 @@
+include SKILL.md
+include README.md
+include LICENSE
+include skill-manifest.json
+include pyproject.toml
+include setup.py
+include MANIFEST.in
+recursive-include bin *
+recursive-include references *
+recursive-include scripts *.py
+recursive-include templates *
+recursive-include src *
+prune src/odoo_superskill.egg-info
+global-exclude __pycache__
+global-exclude *.py[cod]
+global-exclude .DS_Store
+global-exclude *.egg-info

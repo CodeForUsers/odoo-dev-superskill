@@ -1,4 +1,4 @@
-# Queue Job Async Integration Template — Odoo 16.0-19.0
+# Queue Job Async Integration Template — Odoo 16.0-20.0
 # Replace all {{ placeholders }} with actual values.
 #
 # REQUIRES: The 'queue_job' module from OCA (https://github.com/OCA/queue)

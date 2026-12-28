@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!-- Tree (List) View Template for Odoo 16.0 / 17.0 -->
 <!-- In these versions, use <tree> as the root tag for list views. -->
+<!-- Odoo 16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
+<!-- Odoo 17.0: conditional visibility uses invisible="..." Python expressions. -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <odoo>
 
@@ -33,6 +35,25 @@
         <field name="arch" type="xml">
             <form string="{{ model_title }}">
                 <header>
+                    <!-- Odoo 16.0 -->
+                    <button name="action_confirm"
+                            type="object"
+                            string="Confirm"
+                            class="btn-primary"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                    <button name="action_done"
+                            type="object"
+                            string="Done"
+                            attrs="{'invisible': [('state', '!=', 'confirmed')]}"/>
+                    <button name="action_cancel"
+                            type="object"
+                            string="Cancel"
+                            attrs="{'invisible': [('state', 'in', ['done', 'cancelled'])]}"/>
+                    <button name="action_reset_to_draft"
+                            type="object"
+                            string="Reset to Draft"
+                            attrs="{'invisible': [('state', 'not in', ['cancelled'])]}"/>
+                    <!-- Odoo 17.0:
                     <button name="action_confirm"
                             type="object"
                             string="Confirm"
@@ -50,6 +71,7 @@
                             type="object"
                             string="Reset to Draft"
                             invisible="state not in ('cancelled',)"/>
+                    -->
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,confirmed,done"/>
                 </header>

@@ -220,17 +220,33 @@ VIEWS_TEMPLATE_18 = '''<?xml version="1.0" encoding="UTF-8" ?>
         <field name="name">{model_title}</field>
         <field name="res_model">{model_name}</field>
         <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="{module_name}.view_{model_under}_search"/>
     </record>
 
 </odoo>
 '''
 
-VIEWS_TEMPLATE_16_17 = VIEWS_TEMPLATE_18.replace(
+VIEWS_TEMPLATE_17 = VIEWS_TEMPLATE_18.replace(
     '<list string="{model_title}"', '<tree string="{model_title}"'
 ).replace(
     '</list>', '</tree>'
 ).replace(
     'view_mode">list,form', 'view_mode">tree,form'
+)
+
+VIEWS_TEMPLATE_16 = VIEWS_TEMPLATE_17.replace(
+    '''                    <button name="action_confirm" type="object" string="Confirm"
+                            class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_cancel" type="object" string="Cancel"
+                            invisible="state in ('done', 'cancelled')"/>
+                    <button name="action_reset_to_draft" type="object"
+                            string="Reset to Draft" invisible="state != 'cancelled'"/>''',
+    '''                    <button name="action_confirm" type="object" string="Confirm"
+                            class="btn-primary" attrs="{{'invisible': [('state', '!=', 'draft')]}}"/>
+                    <button name="action_cancel" type="object" string="Cancel"
+                            attrs="{{'invisible': [('state', 'in', ['done', 'cancelled'])]}}"/>
+                    <button name="action_reset_to_draft" type="object" string="Reset to Draft"
+                            attrs="{{'invisible': [('state', '!=', 'cancelled')]}}"/>''',
 )
 
 ACL_HEADER = "id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n"
@@ -254,8 +270,83 @@ SECURITY_XML = '''<?xml version="1.0" encoding="UTF-8" ?>
             <field name="users" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
         </record>
     </data>
-</odoo>
+{rules}</odoo>
 '''
+
+# Odoo 19.0-20.0: res.groups has privilege_id and user_ids, not category_id/users.
+SECURITY_XML_19 = '''<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <data noupdate="0">
+        <record id="{module_name}.module_category_{module_name}" model="ir.module.category">
+            <field name="name">{module_title}</field>
+            <field name="sequence">100</field>
+        </record>
+        <record id="{module_name}.privilege_{module_name}" model="res.groups.privilege">
+            <field name="name">{module_title}</field>
+            <field name="category_id" ref="{module_name}.module_category_{module_name}"/>
+        </record>
+        <record id="{module_name}.group_{module_name}_user" model="res.groups">
+            <field name="name">User</field>
+            <field name="privilege_id" ref="{module_name}.privilege_{module_name}"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        </record>
+        <record id="{module_name}.group_{module_name}_manager" model="res.groups">
+            <field name="name">Manager</field>
+            <field name="privilege_id" ref="{module_name}.privilege_{module_name}"/>
+            <field name="implied_ids" eval="[(4, ref('{module_name}.group_{module_name}_user'))]"/>
+            <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+        </record>
+    </data>
+{rules}</odoo>
+'''
+
+COMPANY_RULE_TEMPLATE = '''    <data noupdate="1">
+        <record id="{module_name}.rule_{model_under}_company" model="ir.rule">
+            <field name="name">{model_title}: multi-company</field>
+            <field name="model_id" ref="{module_name}.model_{model_under}"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        </record>
+    </data>
+'''
+
+MENUS_TEMPLATE = '''<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <menuitem id="{module_name}.menu_root"
+              name="{module_title}"
+              sequence="100"/>
+{menu_items}</odoo>
+'''
+
+MENU_ITEM_TEMPLATE = '''    <menuitem id="{module_name}.menu_{model_under}"
+              name="{model_title}"
+              parent="{module_name}.menu_root"
+              action="{module_name}.action_{model_under}"
+              sequence="{sequence}"/>
+'''
+
+SQL_CONSTRAINTS_BLOCK = '''    # ── SQL Constraints ─────────────────────────────────────────────────────
+    _sql_constraints = [
+        (
+            "name_unique",
+            "UNIQUE(name, company_id)",
+            "Name must be unique per company.",
+        ),
+    ]
+'''
+
+UNIQUE_INDEX_BLOCK = '''    # ── SQL Constraints ─────────────────────────────────────────────────────
+    _name_company_uniq = models.UniqueIndex("(name, company_id)", "Name must be unique per company.")
+'''
+
+UNLINK_ERROR_LEGACY = '''                raise UserError(
+                    _("Cannot delete record '%s' in state '%s'.")
+                    % (rec.name, rec.state)
+                )'''
+
+UNLINK_ERROR_20 = '''                raise UserError(
+                    self.env._("Cannot delete record %(name)s in state %(state)s.",
+                               name=rec.name, state=rec.state)
+                )'''
 
 TEST_TEMPLATE = '''from odoo.tests.common import TransactionCase
 from odoo.tests import tagged
@@ -282,6 +373,11 @@ class Test{class_name}(TransactionCase):
         """Test: confirm transitions to confirmed state."""
         self.record.action_confirm()
         self.assertEqual(self.record.state, "confirmed")
+
+    def test_action_cancel_{model_under}(self):
+        """Test: cancel transitions to cancelled state."""
+        self.record.action_cancel()
+        self.assertEqual(self.record.state, "cancelled")
 '''
 
 README_DESCRIPTION = """{module_title}
@@ -332,15 +428,19 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
     print(f"\n🚀 Scaffolding module '{module_name}' (Odoo {odoo_version})...")
     print(f"   Output: {base}\n")
 
-    use_list = odoo_version in ("18.0", "19.0", "20.0")
-    view_tag = "list" if use_list else "tree"
-    views_template = VIEWS_TEMPLATE_18 if use_list else VIEWS_TEMPLATE_16_17
+    if odoo_version == "16.0":
+        views_template = VIEWS_TEMPLATE_16
+    elif odoo_version == "17.0":
+        views_template = VIEWS_TEMPLATE_17
+    else:
+        views_template = VIEWS_TEMPLATE_18
 
     # ── __manifest__.py ────────────────────────────────────────────────────
     views_data_lines = []
     for model_name in models:
         model_under = model_to_underscore(model_name)
         views_data_lines.append(f'        "views/{model_under}_views.xml",')
+    views_data_lines.append('        "views/menus.xml",')
     views_data = "\n".join(views_data_lines) + "\n"
 
     manifest = MANIFEST_TEMPLATE.format(
@@ -367,6 +467,14 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
             model_name=model_name,
             model_description=model_to_title(model_name),
         )
+        if odoo_version in ("19.0", "20.0"):
+            model_code = model_code.replace(SQL_CONSTRAINTS_BLOCK, UNIQUE_INDEX_BLOCK)
+        if odoo_version == "20.0":
+            model_code = model_code.replace(
+                "from odoo import _, api, fields, models",
+                "from odoo import api, fields, models",
+            )
+            model_code = model_code.replace(UNLINK_ERROR_LEGACY, UNLINK_ERROR_20)
         create_file(
             os.path.join(base, "models", f"{model_to_underscore(model_name)}.py"),
             model_code, dry_run,
@@ -387,6 +495,26 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
             view_content, dry_run,
         )
 
+    menu_items = []
+    for index, model_name in enumerate(models, start=1):
+        menu_items.append(
+            MENU_ITEM_TEMPLATE.format(
+                module_name=module_name,
+                model_under=model_to_underscore(model_name),
+                model_title=model_to_title(model_name),
+                sequence=index * 10,
+            )
+        )
+    create_file(
+        os.path.join(base, "views", "menus.xml"),
+        MENUS_TEMPLATE.format(
+            module_name=module_name,
+            module_title=module_title,
+            menu_items="".join(menu_items),
+        ),
+        dry_run,
+    )
+
     # ── security/ ──────────────────────────────────────────────────────────
     acl_lines = [ACL_HEADER]
     for model_name in models:
@@ -404,9 +532,22 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
         os.path.join(base, "security", "ir.model.access.csv"),
         "".join(acl_lines), dry_run,
     )
+    rules = "".join(
+        COMPANY_RULE_TEMPLATE.format(
+            module_name=module_name,
+            model_under=model_to_underscore(model_name),
+            model_title=model_to_title(model_name),
+        )
+        for model_name in models
+    )
+    security_xml = SECURITY_XML_19 if odoo_version in ("19.0", "20.0") else SECURITY_XML
     create_file(
         os.path.join(base, "security", "security.xml"),
-        SECURITY_XML.format(module_name=module_name, module_title=module_title),
+        security_xml.format(
+            module_name=module_name,
+            module_title=module_title,
+            rules=rules,
+        ),
         dry_run,
     )
 
@@ -447,6 +588,7 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
     demo_records = "\n".join(
         f'        <record id="{module_name}.demo_{model_to_underscore(m)}_1" model="{m}">\n'
         f'            <field name="name">Demo {model_to_title(m)} 1</field>\n'
+        f'            <field name="company_id" ref="base.main_company"/>\n'
         f'        </record>'
         for m in models
     )
@@ -470,9 +612,10 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
     print(f"\n📋 Next steps:")
     print(f"   1. Review and customize the generated models in models/")
     print(f"   2. Add your business logic and views")
-    print(f"   3. Run: python scripts/validate_manifest.py {base}")
-    print(f"   4. Run: python scripts/check_anti_patterns.py {base} --version {odoo_version}")
-    print(f"   5. Set development_status to 'Alpha' in __manifest__.py")
+    print(f"   3. Run: odoo-superskill check {base} --version {odoo_version}")
+    print(f"   4. Fallback: python3 scripts/validate_manifest.py {base}")
+    print(f"   5. Fallback: python3 scripts/check_anti_patterns.py {base} --version {odoo_version}")
+    print(f"   6. Set development_status to 'Alpha' in __manifest__.py")
     return True
 
 

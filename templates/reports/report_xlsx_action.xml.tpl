@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Excel Report Action Template (report_xlsx) — Odoo 16.0–19.0 -->
+<!-- Excel Report Action Template (report_xlsx) — Odoo 16.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   REQUIRES: The 'report_xlsx' module from OCA (https://github.com/OCA/reporting-engine)

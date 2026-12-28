@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- OWL 2 Component QWeb Template — Odoo 16.0–19.0 -->
+<!-- OWL 2 Component QWeb Template — Odoo 16.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   KEY CONCEPTS:

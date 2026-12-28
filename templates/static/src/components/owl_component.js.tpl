@@ -1,5 +1,5 @@
 /** @odoo-module **/
-// OWL 2 Component Template — Odoo 16.0–19.0
+// OWL 2 Component Template — Odoo 16.0-20.0
 // Replace all {{ placeholders }} with actual values.
 //
 // USAGE:

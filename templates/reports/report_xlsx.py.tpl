@@ -1,4 +1,4 @@
-# Excel Report Logic (report_xlsx) — Odoo 16.0–19.0
+# Excel Report Logic (report_xlsx) — Odoo 16.0-20.0
 # Replace all {{ placeholders }} with actual values.
 #
 # USAGE:

@@ -1,5 +1,9 @@
-# Wizard (TransientModel) Template — Odoo 16.0–19.0 (OCA Standard)
+# Wizard (TransientModel) Template — Odoo 16.0-20.0 (OCA Standard)
 # Replace all {{ placeholders }} with actual values.
+# Odoo 16.0, 17.0, 18.0 and 19.0: user-facing messages use `_()`.
+# Odoo 20.0: user-facing messages use `self.env._(...)` with static literals.
+# Odoo 16.0/17.0: window actions use view_mode "tree,form".
+# Odoo 18.0-20.0: window actions use view_mode "list,form".
 #
 # USAGE:
 #   - TransientModel for temporary dialogs/wizards
@@ -65,9 +69,14 @@ class {{ WizardClassName }}(models.TransientModel):
     def _check_{{ origin_field }}_ids(self):
         for wizard in self:
             if not wizard.{{ origin_field }}_ids:
+                # Odoo 16.0, 17.0, 18.0 and 19.0:
                 raise ValidationError(
                     _("You must select at least one record to process.")
                 )
+                # Odoo 20.0:
+                # raise ValidationError(
+                #     self.env._("You must select at least one record to process.")
+                # )
 
     # =========================================================================
     # 9. Action methods (buttons)
@@ -77,7 +86,10 @@ class {{ WizardClassName }}(models.TransientModel):
         self.ensure_one()
 
         if not self.{{ origin_field }}_ids:
+            # Odoo 16.0, 17.0, 18.0 and 19.0:
             raise UserError(_("No records selected."))
+            # Odoo 20.0:
+            # raise UserError(self.env._("No records selected."))
 
         # --- Main wizard logic ---
         self.{{ origin_field }}_ids._do_{{ wizard_suffix }}(
@@ -101,7 +113,7 @@ class {{ WizardClassName }}(models.TransientModel):
         return {
             "type": "ir.actions.act_window",
             "res_model": "{{ origin_model }}",
-            "view_mode": "list,form",  # Use "tree,form" for Odoo 16/17
+            "view_mode": "tree,form",  # Odoo 16.0/17.0. Use "list,form" for Odoo 18.0-20.0
             "domain": [("id", "in", self.{{ origin_field }}_ids.ids)],
             "target": "current",
         }

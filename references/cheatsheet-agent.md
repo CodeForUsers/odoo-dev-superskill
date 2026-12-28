@@ -1,6 +1,6 @@
 # Odoo Agent Cheatsheet
 
-Quick reference for Odoo module development (v16.0 - v19.0). Strictly adhere to these rules.
+Quick reference for Odoo module development (v16.0 - v20.0). Strictly adhere to these rules.
 
 ## 1. Golden Rules (Mandatory)
 * **No `cr.commit()`**: Never call commit outside migrations/crons.
@@ -16,17 +16,28 @@ Quick reference for Odoo module development (v16.0 - v19.0). Strictly adhere to 
 | **17.0** | `<tree>` | `invisible="state == 'draft'"` | `read_group()` | QUnit / OWL 2 |
 | **18.0** | `<list>` | `invisible="state == 'draft'"` | `_read_group()` | Hoot |
 | **19.0** | `<list>` | `invisible="state == 'draft'"` | `_read_group()` | Hoot |
+| **20.0** | `<list>` | `invisible="state == 'draft'"` | `_read_group()` | Hoot |
 
 ## 3. Mandatory Workflow
-1. Detect version via `scripts/detect_odoo_version.py`.
-2. Scaffold scaffolding via `scripts/scaffold_module.py`.
+Prefer `odoo-superskill` when `command -v odoo-superskill` succeeds. Otherwise fall back to the matching file under `scripts/`. Copy the skill with `odoo-superskill skill install` or `npx odoo-dev-superskill`.
+
+1. Detect version:
+   * CLI: `odoo-superskill detect --json`
+   * Fallback: `python3 scripts/detect_odoo_version.py --json`
+2. Scaffold:
+   * CLI: `odoo-superskill scaffold --name <module> --title "<Title>" --version <ver> --models <model> --output <dir>`
+   * Fallback: `python3 scripts/scaffold_module.py` with the same flags
 3. Develop logic (models, views, security, tests).
 4. Run validation:
-   * `python3 scripts/check_anti_patterns.py --json`
-   * `python3 scripts/check_acls.py --json`
-   * `python3 scripts/check_test_coverage.py --json`
-   * `python3 scripts/validate_manifest.py --json`
-5. Apply auto-fixes: `python3 scripts/autofix_linter.py`.
+   * CLI: `odoo-superskill check --version <ver> --json`
+   * Fallback:
+     * `python3 scripts/check_anti_patterns.py --version <ver> --json`
+     * `python3 scripts/check_acls.py --json`
+     * `python3 scripts/check_test_coverage.py --json`
+     * `python3 scripts/validate_manifest.py --json`
+5. Apply auto-fixes:
+   * CLI: `odoo-superskill fix <module>`
+   * Fallback: `python3 scripts/autofix_linter.py <module>`
 
 ## 4. MCP Integrations (If Available)
 * **Codegraph**: Use `codegraph_explore` to trace model inheritance (`_inherit`) and field extensions.

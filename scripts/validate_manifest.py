@@ -17,6 +17,7 @@ Exit codes:
     1 — One or more checks failed.
 """
 
+import argparse
 import ast
 import os
 import sys
@@ -269,24 +270,25 @@ class ManifestValidator:
 
 def main():
     """Main entry point."""
-    path = os.getcwd()
-    json_output = False
+    parser = argparse.ArgumentParser(
+        description="Validate an Odoo module's __manifest__.py file.",
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=os.getcwd(),
+        help="Path to the Odoo module (default: current directory)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print results as JSON",
+    )
+    args = parser.parse_args()
 
-    args = sys.argv[1:]
-    i = 0
-    while i < len(args):
-        if args[i] == "--json":
-            json_output = True
-            i += 1
-        elif not args[i].startswith("-"):
-            path = args[i]
-            i += 1
-        else:
-            i += 1
-
-    validator = ManifestValidator(path)
+    validator = ManifestValidator(args.path)
     success = validator.validate()
-    validator.print_report(json_output=json_output)
+    validator.print_report(json_output=args.json)
 
     sys.exit(0 if success else 1)
 

@@ -2,7 +2,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
 
 // Determine destination directory. Default to .agents/skills/odoo-dev-superskill in the current working directory
 const cwd = process.cwd();
@@ -13,22 +12,58 @@ const packageDir = path.resolve(__dirname, '..');
 
 console.log(`\n🚀 Installing odoo-dev-superskill...`);
 
+const itemsToCopy = [
+  'SKILL.md',
+  'README.md',
+  'LICENSE',
+  'skill-manifest.json',
+  'pyproject.toml',
+  'src',
+  'bin',
+  'references',
+  'scripts',
+  'templates',
+];
+
+function shouldCopy(srcPath, item) {
+  const parts = srcPath.split(path.sep);
+  const base = path.basename(srcPath);
+  if (parts.includes('__pycache__')) {
+    return false;
+  }
+  if (parts.some((part) => part.endsWith('.egg-info'))) {
+    return false;
+  }
+  if (base === '.DS_Store' || base.endsWith('.pyc') || base.endsWith('.pyo')) {
+    return false;
+  }
+  // Wheel builds may leave packaged skill data under src/odoo_superskill/data.
+  // Keep templates/data; skip only that inner package data directory.
+  if (item === 'src' && base === 'data' && parts.includes('odoo_superskill')) {
+    return false;
+  }
+  return true;
+}
+
 try {
   // Ensure the destination directory exists
   if (!fs.existsSync(destDir)) {
     fs.mkdirSync(destDir, { recursive: true });
   }
 
-  const itemsToCopy = ['SKILL.md', 'README.md', 'references', 'scripts', 'templates'];
-
   itemsToCopy.forEach((item) => {
     const srcPath = path.join(packageDir, item);
     const destPath = path.join(destDir, item);
 
     if (fs.existsSync(srcPath)) {
-      // Use cp -r for simplicity across OS (assuming Unix-like for agent environments)
-      // For cross-platform, a custom recursive copy function is better, but execSync cp is fine for most agent environments.
-      execSync(`cp -R "${srcPath}" "${destPath}"`);
+      const stat = fs.statSync(srcPath);
+      if (stat.isDirectory() && fs.existsSync(destPath)) {
+        fs.rmSync(destPath, { recursive: true, force: true });
+      }
+      fs.cpSync(srcPath, destPath, {
+        recursive: true,
+        filter: (source) => shouldCopy(source, item),
+      });
       console.log(`✅ Copied ${item}`);
     } else {
       console.warn(`⚠️ Warning: ${item} not found in package directory.`);

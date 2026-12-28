@@ -5,6 +5,7 @@ Executes the repository linters (check_anti_patterns, check_acls) with JSON outp
 parses the reports, and automatically applies fixes to code patterns and security files.
 """
 
+import argparse
 import os
 import re
 import sys
@@ -118,12 +119,25 @@ class LinterAutofixer:
                 
         return True
 
+class _ExitOneArgumentParser(argparse.ArgumentParser):
+    """Keep missing-argument failures on exit code 1, matching prior CLI behavior."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python3 scripts/autofix_linter.py <path_to_module>")
-        sys.exit(1)
-        
-    module_path = sys.argv[1]
+    parser = _ExitOneArgumentParser(
+        description="Apply safe linter fixes to an Odoo module.",
+    )
+    parser.add_argument(
+        "path",
+        help="Path to the Odoo module",
+    )
+    args = parser.parse_args()
+
+    module_path = args.path
     if not os.path.isdir(module_path):
         print(f"Error: {module_path} is not a valid directory.")
         sys.exit(1)

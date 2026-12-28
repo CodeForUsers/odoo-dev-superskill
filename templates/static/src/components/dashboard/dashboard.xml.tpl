@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Dashboard Client Action Component (XML) — Odoo 16.0–19.0 -->
+<!-- Dashboard Client Action Component (XML) — Odoo 16.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <templates xml:space="preserve">
 

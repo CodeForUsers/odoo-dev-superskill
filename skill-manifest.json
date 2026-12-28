@@ -1,10 +1,10 @@
 {
   "name": "odoo-dev-superskill",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Expert guidelines, architectural templates, and automation tools for Odoo module development, migration, and quality audit.",
   "compatibility": {
     "odoo_versions": ["16.0", "17.0", "18.0", "19.0", "20.0"],
-    "agents": ["claude-code", "antigravity", "cursor", "windsurf", "gemini-cli"]
+    "agents": ["claude-code", "antigravity", "cursor", "windsurf", "gemini-cli", "codex-cli"]
   },
   "behavior_templates": {
     "scaffold": {
@@ -36,46 +36,195 @@
       "trigger": "Writing backend Python tests (TransactionCase) or frontend tests (Hoot/QUnit/Tours)."
     }
   },
+  "cli": {
+    "command": "odoo-superskill",
+    "install": ["pipx install .", "pip install -e ."],
+    "detect_available": "command -v odoo-superskill",
+    "fallback": "python3 scripts/<script>.py",
+    "description": "Primary automation surface. Use odoo-superskill when it is on PATH; otherwise run the matching script under automation_scripts.",
+    "commands": {
+      "detect": {
+        "command": "odoo-superskill detect",
+        "args": ["path", "--json"],
+        "fallback": "scripts/detect_odoo_version.py",
+        "description": "Autodetects target Odoo version. With --json, stdout is {\"version\": \"16.0\"} or {\"version\": null}."
+      },
+      "scaffold": {
+        "command": "odoo-superskill scaffold",
+        "args": ["--name", "--title", "--version", "--models", "--output"],
+        "fallback": "scripts/scaffold_module.py",
+        "description": "Generates a complete, OCA-compliant skeleton structure for a new Odoo module."
+      },
+      "manifest": {
+        "command": "odoo-superskill manifest",
+        "args": ["path", "--json"],
+        "fallback": "scripts/validate_manifest.py",
+        "description": "Verifies that __manifest__.py keys are properly structured and valid."
+      },
+      "acls": {
+        "command": "odoo-superskill acls",
+        "args": ["path", "--json"],
+        "fallback": "scripts/check_acls.py",
+        "description": "Scans models directory and checks that every defined model has a security access rule."
+      },
+      "anti-patterns": {
+        "command": "odoo-superskill anti-patterns",
+        "args": ["path", "--version", "--json"],
+        "fallback": "scripts/check_anti_patterns.py",
+        "description": "Scans Python/XML code for Odoo anti-patterns (e.g. cr.commit, naked excepts, SQL injection)."
+      },
+      "coverage": {
+        "command": "odoo-superskill coverage",
+        "args": ["path", "--json"],
+        "fallback": "scripts/check_test_coverage.py",
+        "description": "Verifies if the module includes tests and checks basic code coverage indicators."
+      },
+      "check": {
+        "command": "odoo-superskill check",
+        "args": ["path", "--version", "--json"],
+        "fallback": "scripts/validate_manifest.py, scripts/check_acls.py, scripts/check_anti_patterns.py, scripts/check_test_coverage.py",
+        "description": "Runs manifest, ACL, anti-pattern, and coverage checks in one command."
+      },
+      "xml": {
+        "command": "odoo-superskill xml",
+        "args": ["path", "--version"],
+        "fallback": "scripts/autofix_xml.py",
+        "description": "Auto-refactors deprecated XML view elements (e.g. converting attrs to invisible, <tree> to <list>)."
+      },
+      "fix": {
+        "command": "odoo-superskill fix",
+        "args": ["path"],
+        "fallback": "scripts/autofix_linter.py",
+        "description": "Automatically applies safe linter fixes to module files."
+      },
+      "i18n": {
+        "command": "odoo-superskill i18n",
+        "args": ["path"],
+        "fallback": "scripts/extract_translations.py",
+        "description": "Extracts translatable strings from a module into a POT file."
+      },
+      "migrate-create": {
+        "command": "odoo-superskill migrate-create",
+        "args": ["path", "--version"],
+        "fallback": "scripts/create_migration.py",
+        "description": "Scaffolds OpenUpgrade pre/post migration scripts for a target version."
+      },
+      "migrate-patterns": {
+        "command": "odoo-superskill migrate-patterns",
+        "args": ["--source", "--target", "--module", "--repo", "--no-commit"],
+        "fallback": "scripts/migrate_code_patterns.py",
+        "description": "Migrates code patterns between Odoo versions using odoo-module-migrator."
+      },
+      "port": {
+        "command": "odoo-superskill port",
+        "args": ["--source", "--target", "--module", "--destination", "--format-patch", "--no-dry-run", "--verbose"],
+        "fallback": "scripts/port_addon.py",
+        "description": "Ports commits between branches using oca-port."
+      },
+      "migrate": {
+        "command": "odoo-superskill migrate",
+        "args": ["--source", "--target", "--module", "--repo"],
+        "fallback": "scripts/auto_migrate_full.py",
+        "description": "Runs code pattern migration and commit porting in one pipeline."
+      },
+      "consistency": {
+        "command": "odoo-superskill consistency",
+        "args": [],
+        "fallback": "scripts/validate_repo_consistency.py",
+        "description": "Verifies internal consistency of references and templates cataloged in docs."
+      },
+      "skill install": {
+        "command": "odoo-superskill skill install",
+        "args": ["--dest"],
+        "fallback": "npx odoo-dev-superskill",
+        "description": "Copies SKILL.md, README.md, LICENSE, skill-manifest.json, pyproject.toml, src/, bin/, references, scripts, and templates into an agent skills directory."
+      }
+    }
+  },
   "automation_scripts": {
     "detect_version": {
       "path": "scripts/detect_odoo_version.py",
-      "args": [],
-      "description": "Autodetects target Odoo version from __manifest__.py or requirements.txt."
+      "cli": "odoo-superskill detect",
+      "args": ["path", "--json"],
+      "description": "Fallback for odoo-superskill detect. Autodetects target Odoo version from __manifest__.py or requirements.txt. With --json, stdout is {\"version\": \"16.0\"} or {\"version\": null}."
     },
     "scaffold": {
       "path": "scripts/scaffold_module.py",
+      "cli": "odoo-superskill scaffold",
       "args": ["--name", "--title", "--version", "--models", "--output"],
-      "description": "Generates a complete, OCA-compliant skeleton structure for a new Odoo module."
+      "description": "Fallback for odoo-superskill scaffold. Generates a complete, OCA-compliant skeleton structure for a new Odoo module."
     },
     "autofix_xml": {
       "path": "scripts/autofix_xml.py",
-      "args": ["--path", "--version"],
-      "description": "Auto-refactors deprecated XML view elements (e.g. converting attrs to invisible, <tree> to <list>)."
+      "cli": "odoo-superskill xml",
+      "args": ["path", "--version"],
+      "description": "Fallback for odoo-superskill xml. Auto-refactors deprecated XML view elements (e.g. converting attrs to invisible, <tree> to <list>)."
     },
     "validate_manifest": {
       "path": "scripts/validate_manifest.py",
-      "args": ["--path", "--json"],
-      "description": "Verifies that __manifest__.py keys are properly structured and valid."
+      "cli": "odoo-superskill manifest",
+      "args": ["path", "--json"],
+      "description": "Fallback for odoo-superskill manifest. Verifies that __manifest__.py keys are properly structured and valid."
     },
     "check_anti_patterns": {
       "path": "scripts/check_anti_patterns.py",
-      "args": ["--path", "--json"],
-      "description": "Scans Python/XML code for Odoo anti-patterns (e.g. cr.commit, naked excepts, SQL injection)."
+      "cli": "odoo-superskill anti-patterns",
+      "args": ["path", "--version", "--json"],
+      "description": "Fallback for odoo-superskill anti-patterns. Scans Python/XML code for Odoo anti-patterns (e.g. cr.commit, naked excepts, SQL injection)."
     },
     "check_acls": {
       "path": "scripts/check_acls.py",
-      "args": ["--path", "--json"],
-      "description": "Scans models directory and checks that every defined model has a security access rule."
+      "cli": "odoo-superskill acls",
+      "args": ["path", "--json"],
+      "description": "Fallback for odoo-superskill acls. Scans models directory and checks that every defined model has a security access rule."
     },
     "check_coverage": {
       "path": "scripts/check_test_coverage.py",
-      "args": ["--path", "--json"],
-      "description": "Verifies if the module includes tests and checks basic code coverage indicators."
+      "cli": "odoo-superskill coverage",
+      "args": ["path", "--json"],
+      "description": "Fallback for odoo-superskill coverage. Verifies if the module includes tests and checks basic code coverage indicators."
     },
     "validate_repo_consistency": {
       "path": "scripts/validate_repo_consistency.py",
+      "cli": "odoo-superskill consistency",
       "args": [],
-      "description": "Verifies internal consistency of references and templates cataloged in docs."
+      "description": "Fallback for odoo-superskill consistency. Verifies internal consistency of references and templates cataloged in docs."
+    },
+    "autofix_linter": {
+      "path": "scripts/autofix_linter.py",
+      "cli": "odoo-superskill fix",
+      "args": ["path"],
+      "description": "Fallback for odoo-superskill fix. Automatically applies safe linter fixes to module files."
+    },
+    "auto_migrate_full": {
+      "path": "scripts/auto_migrate_full.py",
+      "cli": "odoo-superskill migrate",
+      "args": ["--source", "--target", "--module", "--repo"],
+      "description": "Fallback for odoo-superskill migrate. Runs code pattern migration and commit porting in one pipeline."
+    },
+    "create_migration": {
+      "path": "scripts/create_migration.py",
+      "cli": "odoo-superskill migrate-create",
+      "args": ["--version", "path"],
+      "description": "Fallback for odoo-superskill migrate-create. Scaffolds OpenUpgrade pre/post migration scripts for a target version."
+    },
+    "extract_translations": {
+      "path": "scripts/extract_translations.py",
+      "cli": "odoo-superskill i18n",
+      "args": ["path"],
+      "description": "Fallback for odoo-superskill i18n. Extracts translatable strings from a module into a POT file."
+    },
+    "migrate_code_patterns": {
+      "path": "scripts/migrate_code_patterns.py",
+      "cli": "odoo-superskill migrate-patterns",
+      "args": ["--source", "--target", "--module", "--repo", "--no-commit"],
+      "description": "Fallback for odoo-superskill migrate-patterns. Migrates code patterns between Odoo versions using odoo-module-migrator."
+    },
+    "port_addon": {
+      "path": "scripts/port_addon.py",
+      "cli": "odoo-superskill port",
+      "args": ["--source", "--target", "--module", "--destination", "--format-patch", "--no-dry-run", "--verbose"],
+      "description": "Fallback for odoo-superskill port. Ports commits between branches using oca-port."
     }
   }
 }

@@ -10,7 +10,7 @@ description: >
   Mirakl, Temu). Also applies if the user pastes code with models.Model, _inherit,
   fields.Many2one, <tree>, <list>, or a __manifest__.py, without mentioning Odoo explicitly.
 license: MIT
-version: 1.2.0
+version: 1.3.0
 compatibility: ["claude-code", "antigravity", "cursor", "windsurf", "codex-cli", "gemini-cli"]
 ---
 
@@ -19,6 +19,28 @@ compatibility: ["claude-code", "antigravity", "cursor", "windsurf", "codex-cli",
 An expert skill enabling AI agents to generate, review, refactor, and migrate
 Odoo modules from version 16.0 to 20.x, adhering to OCA Guidelines and Odoo 20
 official house rules.
+
+Skill version: **1.3.0**.
+
+### Automation: CLI first, scripts as fallback
+
+When `command -v odoo-superskill` succeeds, run automation through the CLI
+(`odoo-superskill` plus a subcommand). When the CLI is not on `PATH`, fall back
+to the matching file under `scripts/`. Both surfaces accept the same flags.
+
+| Task | CLI (primary) | Script fallback |
+|------|---------------|-----------------|
+| Detect version | `odoo-superskill detect --json` | `python3 scripts/detect_odoo_version.py --json` |
+| Scaffold | `odoo-superskill scaffold ...` | `python3 scripts/scaffold_module.py ...` |
+| Validate | `odoo-superskill check --version <ver>` | `python3 scripts/validate_manifest.py`, `check_acls.py`, `check_anti_patterns.py`, `check_test_coverage.py` |
+| XML rewrite | `odoo-superskill xml --version <ver>` | `python3 scripts/autofix_xml.py --version <ver>` |
+| Safe fixes | `odoo-superskill fix <module>` | `python3 scripts/autofix_linter.py <module>` |
+| Full migration | `odoo-superskill migrate ...` | `python3 scripts/auto_migrate_full.py ...` |
+
+Install the CLI locally with `pipx install .` or `pip install -e .`. Copy the
+skill files into a workspace with `odoo-superskill skill install` or
+`npx odoo-dev-superskill`. See [skill-manifest.json](skill-manifest.json) for
+the full command catalog.
 
 ---
 
@@ -31,7 +53,9 @@ official house rules.
 1. **Search for `__manifest__.py`** in the module directory. Extract the
    `MAJOR.MINOR` prefix from the `version` key (e.g., `20.0.1.0.0` → `20.0`).
 2. If there is no manifest, check `requirements.txt` looking for `odoo>=18`, `odoo>=20`, or similar.
-3. Run `scripts/detect_odoo_version.py` to automate the above steps.
+3. Automate the above steps:
+   - If `command -v odoo-superskill` succeeds: `odoo-superskill detect --json`
+   - Otherwise: `python3 scripts/detect_odoo_version.py --json`
 4. **If there are no clues**, explicitly ask the user:
    > "Which Odoo version are you developing for? (16.0 / 17.0 / 18.0 / 19.0 / 20.0)"
 
@@ -51,11 +75,11 @@ Follow these 6 steps in order for any Odoo development task:
 
 | Step | Action | Tool/Reference |
 |------|--------|----------------|
-| 1 | **Detect target Odoo version** | `scripts/detect_odoo_version.py`, section 1 |
-| 2 | **Generate module structure** | `templates/manifest/`, `templates/readme_structure/` |
+| 1 | **Detect target Odoo version** | `odoo-superskill detect --json` (fallback: `scripts/detect_odoo_version.py --json`), section 1 |
+| 2 | **Generate module structure** | `odoo-superskill scaffold` (fallback: `scripts/scaffold_module.py`), `templates/manifest/`, `templates/readme_structure/` |
 | 3 | **Write Python model(s)** | `templates/model_skeleton.py.tpl`, `references/backend-rules.md` |
 | 4 | **Write views, security, and data** | `references/frontend-ui-rules.md`, `references/backend-rules.md` |
-| 5 | **Auto-verify** with validation scripts | `scripts/validate_manifest.py`, `scripts/check_anti_patterns.py` |
+| 5 | **Auto-verify** with validation | `odoo-superskill check --version <ver>` (fallback: `scripts/validate_manifest.py`, `scripts/check_acls.py`, `scripts/check_anti_patterns.py`, `scripts/check_test_coverage.py`) |
 | 6 | **Declare module maturity level** | `references/maturity-levels.md` |
 
 ---
@@ -89,8 +113,8 @@ These rules govern Odoo module development. They are classified by urgency level
 | 16.0 | `<tree>` | `attrs="{...}"` | Improvements in `read_group` | OWL 1/2 transition | Python 3.10+ |
 | 17.0 | `<tree>` | `invisible="..."` | Secure `SQL()` wrapper | OWL 2 consolidated | Python 3.10+ |
 | 18.0 | `<list>` (**breaking**) | `invisible="..."` | `_read_group` replaces `read_group` | Hoot replaces QUnit | Python 3.10+ |
-| 19.0 | `<list>` | `invisible="..."` | `_search_display_name`, GROUPING SETS | OWL 2 continuity | Python 3.11+ |
-| 20.0 | `<list>` | `invisible="..."` | `odoo.fields.Domain`, `self.env._`, `SQL()` | OWL 2 (by feature), Hoot | Python 3.11–3.13 |
+| 19.0 | `<list>` | `invisible="..."` | `_search_display_name`, GROUPING SETS, `odoo.fields.Domain` | OWL 2 continuity | Python 3.11+ |
+| 20.0 | `<list>` | `invisible="..."` | `self.env._`, `SQL()` | OWL 2 (by feature), Hoot | Python 3.11–3.13 |
 
 > **Golden Rule**: Before generating any view, check this table and use
 > `<tree>` or `<list>` according to the target version. **Never assume a default.**
@@ -100,8 +124,8 @@ For full details on each version, check `references/migrations-and-versions.md`.
 ### Synergy with Odoo 20 Native Repo Skills
 In Odoo 20, official agent skills are distributed directly in the core repository (`skills/odoo-guidelines`, `skills/odoo-review`, `skills/odoo-security`, `skills/odoo-web-guidelines`) following the `agentskills.io` standard. `odoo-dev-superskill` fully incorporates these house rules while expanding them with:
 - **OCA Multi-version standards** across versions 16.0 through 20.0.
-- **Automated Scaffolding & Migration tooling** (`auto_migrate_full.py`, `scaffold_module.py`).
-- **AST quality inspection & autofixers** (`check_anti_patterns.py`, `autofix_xml.py`).
+- **Automated Scaffolding & Migration tooling** (`odoo-superskill scaffold`, `odoo-superskill migrate`; fallback: `scaffold_module.py`, `auto_migrate_full.py`).
+- **AST quality inspection & autofixers** (`odoo-superskill check`; fallback: `validate_manifest.py`, `check_acls.py`, `check_anti_patterns.py`, `check_test_coverage.py`). XML rewrite is `odoo-superskill xml --version <ver>` (fallback: `python3 scripts/autofix_xml.py --version <ver>`).
 - **E-commerce & marketplace connector architectures** (Amazon, eBay, Mirakl, Temu).
 
 ### Target Version Examples (Few-Shot Reasoning)
@@ -113,7 +137,7 @@ In Odoo 20, official agent skills are distributed directly in the core repositor
   * *Action*: Refactor `<tree>` to `<list>`, and conditional visibility to `invisible="state == 'draft'"`.
 * **Example 3 (Ambiguous version context)**:
   * *Request*: "Generate model logic for this addon." (No manifest exists, no version specified).
-  * *Action*: Run `detect_odoo_version.py` first. If the version is still undetermined, ask: *"Which Odoo version are you developing for? (16.0 / 17.0 / 18.0 / 19.0 / 20.0)"*.
+  * *Action*: Run `odoo-superskill detect --json` first (fallback: `python3 scripts/detect_odoo_version.py --json`). If the version is still undetermined, ask: *"Which Odoo version are you developing for? (16.0 / 17.0 / 18.0 / 19.0 / 20.0)"*.
 
 ---
 
@@ -145,14 +169,14 @@ Refer to these consolidated guides for technical specifications. **Avoid scannin
 |-----------|-------------|
 | [backend-rules.md](references/backend-rules.md) | Attribute ordering, Python exceptions, raw SQL safety, caching, ACLs, record rules, and controller security |
 | [frontend-ui-rules.md](references/frontend-ui-rules.md) | tree vs list views, xpath selection, indentation, XML IDs, OWL 2 development, and POS architecture |
-| [migrations-and-versions.md](references/migrations-and-versions.md) | Version compatibility matrix, API changelog (v16-19), and OCA migration/OpenUpgrade guidelines |
+| [migrations-and-versions.md](references/migrations-and-versions.md) | Version compatibility matrix, API changelog (v16-20), and OCA migration/OpenUpgrade guidelines |
 | [testing.md](references/testing.md) | Backend TransactionCase and frontend OWL 2 Hoot test patterns |
 | [ecommerce-connectors.md](references/ecommerce-connectors.md) | Integration patterns for Amazon, eBay, WooCommerce, Mirakl, and Temu |
 | [maturity-levels.md](references/maturity-levels.md) | Addon readiness checklists (Alpha, Beta, Stable, Mature) |
 | [error-recipes.json](references/error-recipes.json) | Machine-readable linter remediation recipes |
 | [cheatsheet-agent.md](references/cheatsheet-agent.md) | Compact, token-efficient agent quick-reference |
 
-> **Note**: For lists of all available boilerplates and CLI scripts, read [skill-manifest.json](skill-manifest.json) at the repository root.
+> **Note**: For the CLI command catalog and the script fallbacks, read [skill-manifest.json](skill-manifest.json) at the repository root.
 
 ---
 

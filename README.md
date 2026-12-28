@@ -1,6 +1,6 @@
 # odoo-dev-superskill
 
-**Odoo Module Development Skill for AI Agents (16.0–20.0)**
+**Odoo Module Development Skill for AI Agents (16.0–20.0)** — version 1.3.0
 
 ![Version](https://img.shields.io/badge/Odoo-16.0%20%7C%2017.0%20%7C%2018.0%20%7C%2019.0%20%7C%2020.0-714B67?style=for-the-badge&logo=odoo&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)
@@ -34,13 +34,31 @@ A comprehensive AI agent skill providing scaffolding, refactoring tools, and arc
 
 ## Installation
 
-The skill is distributed via NPM for integration into local agent environments.
+Version 1.3.0 ships two local surfaces: the Python CLI `odoo-superskill` and the npm skill installer.
+
+### CLI (local)
+
+From a clone of this repository:
 
 ```bash
+pipx install .
+# or
+pip install -e .
+```
+
+Package metadata lives in [pyproject.toml](pyproject.toml). The Python package lives in [src/odoo_superskill](src/odoo_superskill). After install, `odoo-superskill --help` lists every subcommand.
+
+### Skill copy
+
+Copy the skill into the current workspace with either installer:
+
+```bash
+odoo-superskill skill install
+# or
 npx odoo-dev-superskill
 ```
 
-This command copies the required references, scripts, and templates to the `.agents/skills/odoo-dev-superskill` directory in your current workspace.
+Both commands write to `.agents/skills/odoo-dev-superskill` and copy `SKILL.md`, `README.md`, `LICENSE`, `skill-manifest.json`, `pyproject.toml`, `src/`, `bin/`, `references/`, `scripts/`, and `templates/`. Install the Python CLI with `pipx` or `pip` when agents should run `odoo-superskill`. The npm `bin` remains the skill file installer in [bin/install.js](bin/install.js).
 
 ### Prerequisites (for Migration Tools)
 
@@ -57,6 +75,8 @@ pip install git+https://github.com/OCA/odoo-module-migrator.git
 odoo-dev-superskill/
 ├── SKILL.md                          # Agent instructions and entry point
 ├── skill-manifest.json               # Skill capabilities manifest (JSON format)
+├── pyproject.toml                    # Python package metadata (CLI 1.3.0)
+├── src/odoo_superskill/              # Local CLI package
 ├── references/                       # Technical architecture guides
 │   ├── agents/                       # Behavior templates (loaded on demand)
 │   │   ├── scaffold-behavior.md      # Module creation behavior
@@ -122,10 +142,18 @@ Once installed, standard AI coding agents (Claude Code, Cursor, Windsurf, Gemini
 - Appropriate file structures for new modules.
 - Linter and formatting rules.
 
-To manually scaffold a module without an agent, execute the included script:
+Agents should use `odoo-superskill` when `command -v odoo-superskill` succeeds. If the CLI is not installed, fall back to the matching file under `scripts/`.
+
+To detect the Odoo version:
 
 ```bash
-python scripts/scaffold_module.py \
+odoo-superskill detect --json
+```
+
+To manually scaffold a module without an agent:
+
+```bash
+odoo-superskill scaffold \
     --name my_custom_module \
     --title "My Module" \
     --version 18.0 \
@@ -133,10 +161,33 @@ python scripts/scaffold_module.py \
     --output /path/to/addons/
 ```
 
+To run the combined quality checks:
+
+```bash
+odoo-superskill check /path/to/addons/my_custom_module --version 18.0
+```
+
 To run a full Odoo module migration (code patterns + commit porting):
 
 ```bash
-python scripts/auto_migrate_full.py \
+odoo-superskill migrate \
+    --source origin/16.0 \
+    --target origin/18.0 \
+    --module my_custom_module \
+    --repo ./
+```
+
+Script fallbacks for the same operations:
+
+```bash
+python3 scripts/detect_odoo_version.py --json
+python3 scripts/scaffold_module.py \
+    --name my_custom_module \
+    --title "My Module" \
+    --version 18.0 \
+    --models my.custom.record \
+    --output /path/to/addons/
+python3 scripts/auto_migrate_full.py \
     --source origin/16.0 \
     --target origin/18.0 \
     --module my_custom_module \
@@ -170,7 +221,7 @@ Starting with Odoo 20.0, the core [odoo/odoo](https://github.com/odoo/odoo) repo
 `odoo-dev-superskill` acts as an **overarching Super-Skill and Framework** that completely aligns with these official Odoo 20 house rules while adding:
 1. **Multi-Version Backward & Forward Compatibility**: Seamless bridging across versions 16.0, 17.0, 18.0, 19.0, and 20.0.
 2. **Automated Migration Suite**: OpenUpgrade script scaffolding, automated pattern replacement, and branch commit porting via `oca-port`.
-3. **AST Quality Enforcement**: Ready-to-run verification scripts (`check_anti_patterns.py`, `check_acls.py`, `autofix_xml.py`).
+3. **AST Quality Enforcement**: Ready-to-run verification via `odoo-superskill check` (fallback scripts: `validate_manifest.py`, `check_acls.py`, `check_anti_patterns.py`, `check_test_coverage.py`). XML rewrite is `odoo-superskill xml --version <ver>`.
 4. **OCA Architecture Boilerplates**: E-commerce connectors (Amazon, eBay, Mirakl, Temu), Queue Jobs, and REST API controller templates.
 
 ## Optional Agent Tooling (Codegraph & Engram)
@@ -185,7 +236,7 @@ If `codegraph` or `engram` servers are active in your local agent MCP environmen
 |---------|------|------|------|------|------|
 | **List View Tag** | `<tree>` | `<tree>` | `<list>` * | `<list>` | `<list>` |
 | **Conditional UI** | `attrs="{...}"` | `invisible="..."` | `invisible="..."` | `invisible="..."` | `invisible="..."` |
-| **ORM / Domains** | `read_group()` | `read_group()` | `_read_group()` * | `_search_display_name` | `odoo.fields.Domain` * |
+| **ORM / Domains** | `read_group()` | `read_group()` | `_read_group()` * | `_search_display_name`, `odoo.fields.Domain` * | `odoo.fields.Domain` |
 | **Frontend Tests** | QUnit | QUnit | Hoot * | Hoot | Hoot (by feature) |
 | **SQL Wrapper** | N/A | `SQL()` class | `SQL()` class | `SQL()` class | `SQL()` class |
 | **Runtime Support** | Python 3.10+ | Python 3.10+ | Python 3.10+ | Python 3.11+ | Python 3.11–3.13 |
@@ -200,16 +251,24 @@ The skill is optimized for development, migrations, and quality assurance of Odo
 - **Proprietary/Closed Integrations**: Cannot build connectors for proprietary platforms without public SDKs or API documentation.
 - **Human Review**: Recommended modifications to existing business workflows must be manually verified.
 
+## Local testing
+
+```bash
+pip install -e .
+python3 -m unittest discover -s tests -v
+python3 scripts/validate_repo_consistency.py
+odoo-superskill --help
+```
+
+`npm test` runs the unittest discovery command above. For scaffold and check smoke tests via the CLI, see `.github/workflows/ci.yml`.
+
 ## Contributing
 
 We welcome contributions to expand our Odoo agent capabilities! To contribute:
 1. **Adding Templates**: Place any new `.tpl` file inside the appropriate `templates/` subdirectory.
 2. **Expanding References**: Technical guides must be placed in `references/` as markdown files.
 3. **Updating the Skill**: Ensure all new files are cataloged in `SKILL.md` and `README.md`.
-4. **Validation**: Always run the repository consistency validator before submitting a PR:
-   ```bash
-   python scripts/validate_repo_consistency.py
-   ```
+4. **Validation**: Always run the [local testing](#local-testing) commands before submitting a PR.
 
 ## Author
 [David Carreres Gómez](https://github.com/CodeForUsers)

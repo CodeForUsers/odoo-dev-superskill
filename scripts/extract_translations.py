@@ -17,6 +17,7 @@ Exit codes:
     1 — An error occurred.
 """
 
+import argparse
 import ast
 import os
 import re
@@ -134,8 +135,18 @@ class TranslationExtractor:
 
 
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
-    
+    parser = argparse.ArgumentParser(
+        description="Extract translatable strings from an Odoo module into a POT file.",
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=os.getcwd(),
+        help="Path to the Odoo module (default: current directory)",
+    )
+    args = parser.parse_args()
+    path = args.path
+
     if not os.path.isfile(os.path.join(path, "__manifest__.py")):
         print(f"Error: '{path}' does not appear to be an Odoo module "
               f"(__manifest__.py not found).", file=sys.stderr)

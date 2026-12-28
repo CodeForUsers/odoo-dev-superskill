@@ -61,10 +61,11 @@ Follow the Technical pattern: `<module_name>.<type>_<model_with_underscores>_<va
 * Menuitem: `my_module.menu_sale_order`
 * Security group: `my_module.group_sale_manager`
 
-### The `invisible` Attribute syntax
-Starting from Odoo 16.0+, direct domain evaluation replaces the old `attrs` dictionary:
+### The `attrs` and `invisible` syntax
+* **Odoo 16.0**: use `attrs="{'invisible': [('state', '=', 'draft')]}"` and `states="draft,confirmed"`.
+* **Odoo 17.0-20.0**: use Python expressions, for example `invisible="state != 'draft'"`.
 ```xml
-<!-- ✅ Correct (Odoo 16.0 - 20.0) -->
+<!-- ✅ Correct (Odoo 17.0 - 20.0) -->
 <field name="my_field" invisible="state != 'draft'"/>
 <field name="my_field" invisible="state != 'draft' or not partner_id"/>
 ```

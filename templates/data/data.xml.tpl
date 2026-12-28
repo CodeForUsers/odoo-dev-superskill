@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Initial Data Template — Odoo 16.0–19.0 -->
+<!-- Initial Data Template — Odoo 16.0-20.0 -->
+<!-- Odoo 16.0/17.0: binding_view_types uses "tree". -->
+<!-- Odoo 18.0-20.0: binding_view_types uses "list". -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   WHEN TO USE noupdate:
@@ -54,15 +56,20 @@
         </record>
 
         <!-- ── Server action ─────────────────────────────────────────────── -->
+        <!-- Odoo 16.0/17.0: binding_view_types uses "tree". -->
+        <!-- Odoo 18.0-20.0: binding_view_types uses "list". -->
         <!--
         <record id="{{ module_name }}.action_server_{{ action_name }}" model="ir.actions.server">
             <field name="name">{{ Action Label }}</field>
             <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
             <field name="binding_model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
-            <field name="binding_view_types">list</field>
+            <field name="binding_view_types">tree</field>
             <field name="state">code</field>
             <field name="code">records.action_{{ action_name }}()</field>
         </record>
+        -->
+        <!-- Odoo 18.0-20.0 alternative:
+        <field name="binding_view_types">list</field>
         -->
 
     </data>

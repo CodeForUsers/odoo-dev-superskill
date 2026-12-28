@@ -1,4 +1,4 @@
-# Mail Alias Mixin Template (Email Receiving) — Odoo 16.0–19.0
+# Mail Alias Mixin Template (Email Receiving) — Odoo 16.0-20.0
 # Replace all {{ placeholders }} with actual values.
 #
 # USAGE:

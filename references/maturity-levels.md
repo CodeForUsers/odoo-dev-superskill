@@ -1,7 +1,7 @@
 # Maturity Levels — Odoo OCA Development
 
 Maturity levels for Odoo modules according to OCA standards.
-These levels are **identical for all 4 versions** (16.0–19.0).
+These levels are **identical for all 5 versions** (16.0-20.0).
 
 ---
 

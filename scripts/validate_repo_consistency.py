@@ -3,8 +3,10 @@
 
 Verifies that all relative file links and inline path references mentioned
 in README.md and SKILL.md point to actual existing files in the workspace.
+Also verifies that every guide and template path in error-recipes.json exists.
 """
 
+import json
 import os
 import re
 import sys
@@ -67,6 +69,27 @@ def main():
             checked_count += 1
             if not os.path.exists(full_path):
                 missing_files.append((doc_name, rel_path, "File or directory does not exist"))
+
+    recipes_rel = os.path.join('references', 'error-recipes.json')
+    recipes_path = os.path.join(repo_dir, recipes_rel)
+    if not os.path.exists(recipes_path):
+        print(f"ERROR: Document {recipes_rel} not found at {recipes_path}")
+        sys.exit(1)
+
+    print(f"Analyzing {recipes_rel}...")
+    with open(recipes_path, 'r', encoding='utf-8') as f:
+        recipes_data = json.load(f)
+
+    for recipe in recipes_data.get('recipes', []):
+        for key in ('guide', 'template'):
+            rel_path = recipe.get(key)
+            if not rel_path:
+                missing_files.append((recipes_rel, key, "Recipe is missing a path"))
+                continue
+            full_path = os.path.normpath(os.path.join(repo_dir, rel_path))
+            checked_count += 1
+            if not os.path.exists(full_path):
+                missing_files.append((recipes_rel, rel_path, "File or directory does not exist"))
                 
     if missing_files:
         print(f"\n--- Found {len(missing_files)} broken references ---")
@@ -74,7 +97,7 @@ def main():
             print(f"[{doc_name}] -> {rel_path} ({reason})")
         sys.exit(1)
     else:
-        print(f"\nSuccess! Validated {checked_count} references in README.md and SKILL.md. All files exist.")
+        print(f"\nSuccess! Validated {checked_count} references in README.md, SKILL.md and error-recipes.json. All files exist.")
         sys.exit(0)
 
 if __name__ == '__main__':

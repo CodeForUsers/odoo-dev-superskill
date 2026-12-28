@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Website Snippet Options Template — Odoo 16.0–19.0 -->
+<!-- Website Snippet Options Template — Odoo 16.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   Snippet options define what settings appear in the right sidebar

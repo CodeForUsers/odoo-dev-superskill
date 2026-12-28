@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Website Snippet Template — Odoo 16.0–19.0 -->
+<!-- Website Snippet Template — Odoo 16.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   Snippets are building blocks for the website builder.

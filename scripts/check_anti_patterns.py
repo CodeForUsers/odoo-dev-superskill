@@ -13,10 +13,11 @@ Usage:
     python check_anti_patterns.py [path_to_module] [--version VERSION]
 
 Exit codes:
-    0 — No anti-patterns found.
-    1 — One or more anti-patterns detected.
+    0 — No ERROR findings (warnings are allowed).
+    1 — One or more ERROR findings detected.
 """
 
+import argparse
 import ast
 import os
 import re
@@ -29,6 +30,29 @@ try:
     from detect_odoo_version import detect_odoo_version
 except ImportError:
     detect_odoo_version = None
+
+_STRING_LITERAL_RE = re.compile(
+    r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''
+)
+
+
+def translation_uses_dynamic_format(line):
+    """Return True when a translation call is formatted dynamically.
+
+    Static placeholders are valid, including
+    ``self.env._("... %(name)s ...", name=value)``.
+    F-strings, and ``%`` or ``.format()`` applied to the translation call
+    result (or to the message before it is translated), are not.
+    """
+    if re.search(r'\b(?:self\.env\._|_)\s*\(\s*f["\']', line):
+        return True
+    masked = _STRING_LITERAL_RE.sub('""', line)
+    call = r'\b(?:self\.env\._|_)\s*\('
+    if re.search(call + r'[^)]*(?:%|\.format\s*\()', masked):
+        return True
+    if re.search(call + r'[^)]*\)\s*(?:%|\.format\s*\()', masked):
+        return True
+    return False
 
 
 class AntiPatternChecker:
@@ -53,7 +77,7 @@ class AntiPatternChecker:
         for filepath in self._find_files("*.xml"):
             self._check_xml_file(filepath)
 
-        return len(self.findings) == 0
+        return not any(f["severity"] == "ERROR" for f in self.findings)
 
     def _find_files(self, pattern):
         """Find files matching a glob pattern recursively."""
@@ -182,24 +206,33 @@ class AntiPatternChecker:
                         "Use _read_group() or formatted_read_group() instead."
                     )
 
-            # 8. Deprecated expression.AND/OR in Odoo 20.0+
-            if self.odoo_version and self.odoo_version >= "20.0":
+            # 8. Deprecated expression.AND/OR in Odoo 19.0+
+            if self.odoo_version and self.odoo_version >= "19.0":
                 if re.search(r'\bexpression\.(?:AND|OR)\b', stripped):
                     self._add_finding(
                         filepath, i, "WARNING",
-                        "expression.AND/OR is deprecated in Odoo 20.0+. "
+                        "expression.AND/OR is deprecated in Odoo 19.0+. "
                         "Use odoo.fields.Domain.AND / Domain.OR instead."
                     )
 
             # 9. Dynamic string formatting in translations _(...)
-            if re.search(r'\b(?:self\.env\._|_)\s*\(\s*f["\']', stripped) or re.search(r'\b(?:self\.env\._|_)\s*\([^)]*%\s*[^)]*\)', stripped):
+            if translation_uses_dynamic_format(stripped):
                 self._add_finding(
                     filepath, i, "WARNING",
                     "Dynamic string formatting inside translation call _(...). "
                     "Translate only static literals; pass dynamic parameters as arguments."
                 )
 
-            # 10. Using sudo() without apparent reason
+            # 10. _sql_constraints ignored in Odoo 19.0+
+            if self.odoo_version and self.odoo_version >= "19.0":
+                if re.search(r"\b_sql_constraints\b", stripped):
+                    self._add_finding(
+                        filepath, i, "ERROR",
+                        "_sql_constraints is ignored in Odoo 19.0+. "
+                        "Use models.Constraint, models.Index or models.UniqueIndex."
+                    )
+
+            # 11. Using sudo() without apparent reason
             sudo_count = stripped.count(".sudo()")
             if sudo_count > 1:
                 self._add_finding(
@@ -315,30 +348,31 @@ class AntiPatternChecker:
 
 def main():
     """Main entry point."""
-    # Parse arguments
-    path = os.getcwd()
-    version = None
-    json_output = False
+    parser = argparse.ArgumentParser(
+        description="Check for common anti-patterns in Odoo module code.",
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=os.getcwd(),
+        help="Path to the Odoo module (default: current directory)",
+    )
+    parser.add_argument(
+        "--version",
+        help="Target Odoo version (e.g. 18.0, 20.0)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print results as JSON",
+    )
+    args = parser.parse_args()
 
-    args = sys.argv[1:]
-    i = 0
-    while i < len(args):
-        if args[i] == "--version" and i + 1 < len(args):
-            version = args[i + 1]
-            i += 2
-        elif args[i] == "--json":
-            json_output = True
-            i += 1
-        elif not args[i].startswith("-"):
-            path = args[i]
-            i += 1
-        else:
-            i += 1
+    checker = AntiPatternChecker(args.path, odoo_version=args.version)
+    checker.check_all()
+    checker.print_report(json_output=args.json)
 
-    checker = AntiPatternChecker(path, odoo_version=version)
-    success = checker.check_all()
-    checker.print_report(json_output=json_output)
-
+    success = not any(f["severity"] == "ERROR" for f in checker.findings)
     sys.exit(0 if success else 1)
 
 

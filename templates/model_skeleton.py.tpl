@@ -1,7 +1,14 @@
 # Odoo Model Skeleton Template (OCA Standard)
 # Replace all {{ placeholders }} with actual values.
 # This template follows the OCA attribute ordering convention.
-# Compatible with Odoo 16.0–19.0.
+# Compatible with Odoo 16.0-20.0.
+# COPY RULES BY VERSION:
+# - Odoo 16.0-18.0: keep the live `_sql_constraints` block. Do not enable UniqueIndex.
+# - Odoo 19.0-20.0: DELETE the `_sql_constraints` block. Do not keep it.
+#   Uncomment `models.UniqueIndex`. Use UniqueIndex for 19.0 and 20.0.
+# - `_sql_constraints` is ignored in Odoo 19.0 and 20.0.
+# - Odoo 16.0, 17.0, 18.0 and 19.0: user-facing messages use `_()`.
+# - Odoo 20.0: user-facing messages use `self.env._(...)` with static literals.
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -73,6 +80,13 @@ class {{ ModelClassName }}(models.Model):
     # =========================================================================
     # 3. SQL Constraints
     # =========================================================================
+    # COPY RULE (mandatory):
+    # - Odoo 16.0-18.0: keep the live `_sql_constraints` block below.
+    # - Odoo 19.0-20.0: DELETE `_sql_constraints` entirely. Do not keep it.
+    #   Uncomment `models.UniqueIndex` below. Use UniqueIndex for 19.0 and
+    #   20.0. `_sql_constraints` is ignored in Odoo 19.0 and 20.0.
+    #
+    # Odoo 16.0-18.0:
     _sql_constraints = [
         (
             "name_unique",
@@ -80,6 +94,8 @@ class {{ ModelClassName }}(models.Model):
             "Name must be unique per company.",
         ),
     ]
+    # Odoo 19.0-20.0: REQUIRED. Remove `_sql_constraints` above, then enable:
+    # _name_company_uniq = models.UniqueIndex("(name, company_id)", "Name must be unique per company.")
 
     # =========================================================================
     # 4. Default methods
@@ -111,8 +127,15 @@ class {{ ModelClassName }}(models.Model):
     # def _check_{{ field }}(self):
     #     for rec in self:
     #         if not rec.{{ field }}:
+    #             # Odoo 16.0, 17.0, 18.0 and 19.0:
+    #             # raise ValidationError(
+    #             #     _("%(field)s is required for record %(name)s.",
+    #             #       field="{{ field }}", name=rec.name)
+    #             # )
+    #             # Odoo 20.0:
     #             raise ValidationError(
-    #                 _("{{ field }} is required for record '%s'.") % rec.name
+    #                 self.env._("%(field)s is required for record %(name)s.",
+    #                            field="{{ field }}", name=rec.name)
     #             )
 
     # =========================================================================
@@ -130,10 +153,20 @@ class {{ ModelClassName }}(models.Model):
     def unlink(self):
         for rec in self:
             if rec.state not in ("draft", "cancelled"):
+                # Odoo 16.0, 17.0, 18.0 and 19.0:
                 raise UserError(
                     _("Cannot delete record '%s' in state '%s'.")
                     % (rec.name, rec.state)
                 )
+                # Odoo 20.0: static literal, self.env._, keyword args. Do not
+                # keep the `_()` + `%` form above.
+                # raise UserError(
+                #     self.env._(
+                #         "Cannot delete record %(name)s in state %(state)s.",
+                #         name=rec.name,
+                #         state=rec.state,
+                #     )
+                # )
         return super().unlink()
 
     # =========================================================================
@@ -143,7 +176,10 @@ class {{ ModelClassName }}(models.Model):
         """Confirm the record."""
         for rec in self:
             if rec.state != "draft":
+                # Odoo 16.0, 17.0, 18.0 and 19.0:
                 raise UserError(_("Only draft records can be confirmed."))
+                # Odoo 20.0:
+                # raise UserError(self.env._("Only draft records can be confirmed."))
             rec.state = "confirmed"
 
     def action_done(self):

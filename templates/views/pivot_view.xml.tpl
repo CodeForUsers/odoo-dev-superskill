@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Pivot View Template — Odoo 16.0–19.0 -->
+<!-- Pivot View Template — Odoo 16.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   KEY PIVOT CONCEPTS:
@@ -40,7 +40,7 @@
     <field name="date:month" type="row"/>
 
     For custom grouping sets at the ORM level, use _read_group() with the
-    groupby argument as a list. See references/orm-changelog-16-19.md.
+    groupby argument as a list. See references/migrations-and-versions.md.
     -->
 
 </odoo>

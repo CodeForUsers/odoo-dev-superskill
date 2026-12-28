@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Cron (Scheduled Action) Template — Odoo 16.0–19.0 -->
+<!-- Cron (Scheduled Action) Template — Odoo 16.0-20.0 -->
+<!-- Odoo 16.0/17.0: ir.cron uses numbercall (-1 = run indefinitely). -->
+<!-- Odoo 18.0-20.0: omit numbercall; an active cron runs on its interval. -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   KEY FIELDS:
@@ -8,7 +10,7 @@
   - code:             Python expression that calls the method
   - interval_number:  How many units between executions
   - interval_type:    'minutes', 'hours', 'days', 'weeks', 'months'
-  - numbercall:       -1 = run indefinitely; N = run N times then deactivate
+  - numbercall:       Odoo 16.0/17.0 only. -1 = run indefinitely; N = run N times then deactivate
   - nextcall:         First execution datetime (defaults to next interval)
   - active:           False = paused
   - priority:         Lower number = higher priority (default 5)
@@ -23,6 +25,7 @@
     <data noupdate="1">
 
         <!-- ── Daily Cron ────────────────────────────────────────────────── -->
+        <!-- Odoo 16.0/17.0 -->
         <record id="{{ module_name }}.cron_{{ action_name }}_daily" model="ir.cron">
             <field name="name">{{ module_title }}: {{ action_label }} (Daily)</field>
             <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
@@ -33,9 +36,20 @@
             <field name="active" eval="True"/>
             <field name="priority">5</field>
         </record>
+        <!-- Odoo 18.0-20.0:
+        <record id="{{ module_name }}.cron_{{ action_name }}_daily" model="ir.cron">
+            <field name="name">{{ module_title }}: {{ action_label }} (Daily)</field>
+            <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
+            <field name="code">model._cron_{{ action_name }}()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True"/>
+            <field name="priority">5</field>
+        </record>
+        -->
 
         <!-- ── Hourly Cron ───────────────────────────────────────────────── -->
-        <!--
+        <!-- Odoo 16.0/17.0:
         <record id="{{ module_name }}.cron_{{ action_name }}_hourly" model="ir.cron">
             <field name="name">{{ module_title }}: {{ action_label }} (Hourly)</field>
             <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
@@ -47,9 +61,20 @@
             <field name="priority">5</field>
         </record>
         -->
+        <!-- Odoo 18.0-20.0:
+        <record id="{{ module_name }}.cron_{{ action_name }}_hourly" model="ir.cron">
+            <field name="name">{{ module_title }}: {{ action_label }} (Hourly)</field>
+            <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
+            <field name="code">model._cron_{{ action_name }}()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="active" eval="True"/>
+            <field name="priority">5</field>
+        </record>
+        -->
 
         <!-- ── Every N minutes ──────────────────────────────────────────── -->
-        <!--
+        <!-- Odoo 16.0/17.0:
         <record id="{{ module_name }}.cron_{{ action_name }}_minutes" model="ir.cron">
             <field name="name">{{ module_title }}: {{ action_label }} (30 min)</field>
             <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
@@ -57,6 +82,16 @@
             <field name="interval_number">30</field>
             <field name="interval_type">minutes</field>
             <field name="numbercall">-1</field>
+            <field name="active" eval="True"/>
+        </record>
+        -->
+        <!-- Odoo 18.0-20.0:
+        <record id="{{ module_name }}.cron_{{ action_name }}_minutes" model="ir.cron">
+            <field name="name">{{ module_title }}: {{ action_label }} (30 min)</field>
+            <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
+            <field name="code">model._cron_{{ action_name }}()</field>
+            <field name="interval_number">30</field>
+            <field name="interval_type">minutes</field>
             <field name="active" eval="True"/>
         </record>
         -->

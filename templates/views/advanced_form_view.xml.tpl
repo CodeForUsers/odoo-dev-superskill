@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Advanced Form View (Mega Form) Template — Odoo 16.0–19.0 -->
+<!-- Advanced Form View (Mega Form) Template — Odoo 16.0-20.0 -->
+<!-- Odoo 16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
+<!-- Odoo 17.0-20.0: conditional visibility uses invisible="..." Python expressions. -->
+<!-- Odoo 16.0-17.0: One2many inline lists use <tree> and mode="tree,kanban". -->
+<!-- Odoo 18.0-20.0: One2many inline lists use <list> and mode="list,kanban". -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   FEATURES INCLUDED:
@@ -22,8 +26,13 @@
                 
                 <!-- 1. HEADER: Actions and State -->
                 <header>
+                    <!-- Odoo 16.0 -->
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary" attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                    <button name="action_cancel" type="object" string="Cancel" attrs="{'invisible': [('state', 'in', ['done', 'cancel'])]}"/>
+                    <!-- Odoo 17.0-20.0:
                     <button name="action_confirm" type="object" string="Confirm" class="btn-primary" invisible="state != 'draft'"/>
                     <button name="action_cancel" type="object" string="Cancel" invisible="state in ('done', 'cancel')"/>
+                    -->
                     <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,done"/>
                 </header>
                 
@@ -65,16 +74,15 @@
                     <notebook>
                         <!-- Tab 1: Inline One2many List -->
                         <page string="Lines" name="page_lines">
-                            <!-- In 18.0+, child view uses <list> instead of <tree> -->
-                            <field name="line_ids" mode="list,kanban">
-                                <!-- Odoo 18 = list, Odoo 16/17 = tree -->
-                                <list string="Lines" editable="bottom">
+                            <!-- Odoo 16.0-17.0: child view uses <tree> and mode="tree,kanban" -->
+                            <field name="line_ids" mode="tree,kanban">
+                                <tree string="Lines" editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="product_id"/>
                                     <field name="quantity"/>
                                     <field name="price_unit"/>
                                     <field name="price_subtotal"/>
-                                </list>
+                                </tree>
                                 <!-- Basic Form view for popup editing -->
                                 <form string="Line">
                                     <group>
@@ -83,6 +91,23 @@
                                     </group>
                                 </form>
                             </field>
+                            <!-- Odoo 18.0-20.0:
+                            <field name="line_ids" mode="list,kanban">
+                                <list string="Lines" editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="product_id"/>
+                                    <field name="quantity"/>
+                                    <field name="price_unit"/>
+                                    <field name="price_subtotal"/>
+                                </list>
+                                <form string="Line">
+                                    <group>
+                                        <field name="product_id"/>
+                                        <field name="quantity"/>
+                                    </group>
+                                </form>
+                            </field>
+                            -->
                             
                             <!-- Totals block at the bottom right of the tab -->
                             <group name="note_group" col="6" class="mt-2 mt-md-0">

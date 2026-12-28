@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- List View Template for Odoo 18.0 / 19.0 -->
+<!-- List View Template for Odoo 18.0-20.0 -->
 <!-- IMPORTANT: In these versions, use <list> instead of <tree>. -->
+<!-- Odoo 18.0-20.0: conditional visibility uses invisible="..." Python expressions. -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <odoo>
 

@@ -1,6 +1,7 @@
 name: Odoo CI
 # Replace {{ odoo_version }} with the target Odoo version (e.g., 18.0)
-# Uses OCA's standard maintainer-quality-tools
+# Copier: PYTHON_VERSION below defaults to 3.10. Change it before the first
+# run when the module targets 19.0 ("3.11") or 20.0 ("3.12").
 
 on:
   push:
@@ -15,19 +16,22 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.10"] # Odoo 16/17/18 use 3.10+
-        odoo-version: ["{{ odoo_version }}"]
+    env:
+      ODOO_VERSION: "{{ odoo_version }}"
+      # Copier action: keep "3.10" for Odoo 16.0, 17.0 and 18.0.
+      # Replace this value before the first run when {{ odoo_version }} is:
+      #   19.0 -> "3.11"
+      #   20.0 -> "3.12"
+      PYTHON_VERSION: "3.10"
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: ${{ env.PYTHON_VERSION }}
           cache: "pip"
 
       - name: Install dependencies
@@ -37,25 +41,32 @@ jobs:
           pip install setuptools wheel
 
       - name: Run Flake8
-        run: |
-          flake8 .
+        run: flake8 .
 
-      - name: Checkout OCA/maintainer-quality-tools
-        uses: actions/checkout@v3
-        with:
-          repository: OCA/maintainer-quality-tools
-          path: maintainer-quality-tools
-          ref: master
-
-      - name: Install maintainer-quality-tools
+      # Default path: plain Odoo tests (no OCA Travis/MQT scripts required)
+      - name: Run Odoo module tests
         run: |
-          export VERSION=${{ matrix.odoo-version }}
-          bash maintainer-quality-tools/travis/install_mqt.sh
+          # Replace module with your addon technical name
+          odoo -i module --test-enable --stop-after-init
 
-      - name: Run Odoo Tests
-        run: |
-          export VERSION=${{ matrix.odoo-version }}
-          # Tests all modules in the repository
-          # EXCLUDE is optional to skip certain modules
-          # export EXCLUDE="module_to_skip"
-          bash maintainer-quality-tools/travis/test_server.sh
+      # --- Optional: OCA maintainer-quality-tools (MQT) ---
+      # Uncomment the steps below to use OCA's Travis helpers instead of the command above.
+      #
+      # - name: Checkout OCA/maintainer-quality-tools
+      #   uses: actions/checkout@v4
+      #   with:
+      #     repository: OCA/maintainer-quality-tools
+      #     path: maintainer-quality-tools
+      #     ref: master
+      #
+      # - name: Install maintainer-quality-tools
+      #   run: |
+      #     export VERSION=${{ env.ODOO_VERSION }}
+      #     bash maintainer-quality-tools/travis/install_mqt.sh
+      #
+      # - name: Run Odoo Tests (MQT)
+      #   run: |
+      #     export VERSION=${{ env.ODOO_VERSION }}
+      #     # Tests all modules in the repository
+      #     # export EXCLUDE="module_to_skip"
+      #     bash maintainer-quality-tools/travis/test_server.sh
