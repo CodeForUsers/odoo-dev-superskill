@@ -35,6 +35,47 @@ _STRING_LITERAL_RE = re.compile(
     r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''
 )
 
+_SQL_INJECTION_MESSAGE = (
+    "Potential SQL injection: string formatting/concatenation "
+    "in cr.execute(). Use parameterized queries or SQL() wrapper."
+)
+
+
+def _is_cursor_execute(func):
+    """Return True for cr.execute / _cr.execute calls."""
+    if not isinstance(func, ast.Attribute) or func.attr != "execute":
+        return False
+    value = func.value
+    if isinstance(value, ast.Name) and value.id in ("cr", "_cr"):
+        return True
+    if isinstance(value, ast.Attribute) and value.attr in ("cr", "_cr"):
+        return True
+    return False
+
+
+def _first_execute_arg(node):
+    """Return the first argument passed to cr.execute, if any."""
+    if node.args:
+        return node.args[0]
+    if node.keywords:
+        return node.keywords[0].value
+    return None
+
+
+def _unsafe_sql_expr(node):
+    """Return True when the SQL argument is built with f-string, %, + or .format(."""
+    if isinstance(node, ast.JoinedStr):
+        return True
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mod, ast.Add)):
+        return True
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "format"
+    ):
+        return True
+    return False
+
 
 def translation_uses_dynamic_format(line):
     """Return True when a translation call is formatted dynamically.
@@ -113,9 +154,12 @@ class AntiPatternChecker:
 
         try:
             with open(filepath, "r", encoding="utf-8") as f:
-                lines = f.readlines()
+                source = f.read()
+                lines = source.splitlines(keepends=True)
         except (OSError, UnicodeDecodeError):
             return
+
+        sql_checked_with_ast = self._check_sql_execute_ast(filepath, source)
 
         for i, line in enumerate(lines, start=1):
             stripped = line.strip()
@@ -155,18 +199,21 @@ class AntiPatternChecker:
                             )
                         break
 
-            # 4. SQL injection via string concatenation
-            if re.search(
-                r'cr\.execute\s*\(\s*["\'].*["\']\s*%\s*\(', stripped
-            ) or re.search(
-                r'cr\.execute\s*\(\s*["\'].*["\']\s*\+', stripped
-            ) or re.search(
-                r'cr\.execute\s*\(\s*f["\']', stripped
+            # 4. SQL injection via string concatenation (regex fallback)
+            if not sql_checked_with_ast and (
+                re.search(
+                    r'cr\.execute\s*\(\s*["\'].*["\']\s*%\s*', stripped
+                ) or re.search(
+                    r'cr\.execute\s*\(\s*["\'].*["\']\s*\+', stripped
+                ) or re.search(
+                    r'cr\.execute\s*\(\s*f["\']', stripped
+                ) or re.search(
+                    r'cr\.execute\s*\(.*\.format\s*\(', stripped
+                )
             ):
                 self._add_finding(
                     filepath, i, "ERROR",
-                    "Potential SQL injection: string formatting/concatenation "
-                    "in cr.execute(). Use parameterized queries or SQL() wrapper."
+                    _SQL_INJECTION_MESSAGE,
                 )
 
             # 5. Deprecated record._cr, record._uid, record._context (19.0+)
@@ -234,12 +281,41 @@ class AntiPatternChecker:
 
             # 11. Using sudo() without apparent reason
             sudo_count = stripped.count(".sudo()")
-            if sudo_count > 1:
+            if sudo_count:
+                if sudo_count > 1:
+                    message = (
+                        f"Multiple sudo() calls ({sudo_count}) on one line. "
+                        "Review if all are necessary."
+                    )
+                else:
+                    message = (
+                        "Use of sudo() detected. Review if privilege "
+                        "escalation is necessary."
+                    )
+                self._add_finding(filepath, i, "WARNING", message)
+
+    def _check_sql_execute_ast(self, filepath, source):
+        """Flag unsafe cr.execute() first arguments, including multiline calls.
+
+        Returns True when the file parsed successfully and AST checks ran.
+        """
+        try:
+            tree = ast.parse(source)
+        except SyntaxError:
+            return False
+
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not _is_cursor_execute(node.func):
+                continue
+            first_arg = _first_execute_arg(node)
+            if first_arg is not None and _unsafe_sql_expr(first_arg):
                 self._add_finding(
-                    filepath, i, "WARNING",
-                    f"Multiple sudo() calls ({sudo_count}) on one line. "
-                    "Review if all are necessary."
+                    filepath,
+                    getattr(node, "lineno", 1),
+                    "ERROR",
+                    _SQL_INJECTION_MESSAGE,
                 )
+        return True
 
     def _check_xml_file(self, filepath):
         """Check an XML file for anti-patterns."""

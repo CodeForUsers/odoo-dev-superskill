@@ -1,4 +1,6 @@
 import importlib.util
+import json
+import os
 import re
 import subprocess
 import sys
@@ -25,6 +27,17 @@ def scaffold(version, output):
         text=True,
     )
     return Path(output) / "demo_skill"
+
+
+def _cli_command():
+    """Prefer the installed console script; otherwise the module entry."""
+    script = Path(sys.executable).resolve().parent / "odoo-superskill"
+    if script.is_file():
+        return [str(script)]
+    local_script = Path.home() / ".local" / "bin" / "odoo-superskill"
+    if local_script.is_file():
+        return [str(local_script)]
+    return [sys.executable, "-m", "odoo_superskill"]
 
 
 class TestScaffoldModule(unittest.TestCase):
@@ -68,6 +81,67 @@ class TestScaffoldModule(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, combined)
                 if command[0] == "scripts/check_anti_patterns.py":
                     self.assertNotIn("Dynamic string formatting", combined)
+
+    def test_odoo_18_scaffold_covers_crud_compute_and_constraints(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = scaffold("18.0", tmp)
+            model = (module / "models" / "demo_skill_record.py").read_text()
+            tests = (module / "tests" / "test_demo_skill_record.py").read_text()
+
+            self.assertIn('if rec.state not in ("draft", "cancelled")', model)
+            self.assertIn("def test_read_", tests)
+            self.assertIn("def test_write_", tests)
+            self.assertIn("def test_unlink_", tests)
+            self.assertIn("def test_compute_display_name_", tests)
+            self.assertIn("def test_constraint_name_required_", tests)
+            self.assertIn("ValidationError", tests)
+            self.assertIn('"name": False', tests)
+
+            cancel_at = tests.find("def test_action_cancel_")
+            unlink_at = tests.find("def test_unlink_")
+            self.assertNotEqual(cancel_at, -1)
+            self.assertNotEqual(unlink_at, -1)
+            self.assertGreater(unlink_at, cancel_at)
+
+            coverage = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "check_test_coverage.py"),
+                    str(module),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            combined = coverage.stdout + coverage.stderr
+            self.assertEqual(coverage.returncode, 0, combined)
+            payload = json.loads(coverage.stdout)
+            warnings = payload.get("warnings", [])
+            joined = "\n".join(warnings)
+            for needle in (
+                "No test found for 'read'",
+                "No test found for 'write'",
+                "No test found for 'unlink'",
+            ):
+                self.assertNotIn(needle, joined)
+            self.assertFalse(
+                any("compute" in warning.lower() for warning in warnings),
+                joined,
+            )
+            self.assertFalse(
+                any("constraint" in warning.lower() for warning in warnings),
+                joined,
+            )
+
+            command_env = os.environ.copy()
+            command_env.pop("ODOO_SUPERSKILL_HOME", None)
+            check = subprocess.run(
+                [*_cli_command(), "check", str(module), "--version", "18.0"],
+                capture_output=True,
+                text=True,
+                env=command_env,
+            )
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
     def test_odoo_19_security_uses_privilege_groups(self):
         with tempfile.TemporaryDirectory() as tmp:

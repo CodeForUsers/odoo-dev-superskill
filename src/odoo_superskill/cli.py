@@ -2,6 +2,7 @@
 
 Each subcommand forwards to the matching script under ``data_root()/scripts``
 and keeps that script's exit code. ``check`` runs the four validators.
+``audit`` runs acls, rules, controllers, and anti-patterns.
 ``skill install`` copies the skill files into an agent skills directory.
 """
 
@@ -44,6 +45,12 @@ _CHECK_STEPS = (
     ("acls", "check_acls.py", False),
     ("anti_patterns", "check_anti_patterns.py", True),
     ("coverage", "check_test_coverage.py", False),
+)
+_AUDIT_STEPS = (
+    ("acls", "check_acls.py", False),
+    ("rules", "check_rules.py", False),
+    ("controllers", "check_controllers.py", False),
+    ("anti_patterns", "check_anti_patterns.py", True),
 )
 _COPY_IGNORE = shutil.ignore_patterns(
     "__pycache__",
@@ -181,6 +188,32 @@ def _cmd_check(args: argparse.Namespace) -> int:
         }, indent=2))
     elif failed:
         print("check failed: " + ", ".join(failed), file=sys.stderr)
+    return 1 if failed else 0
+
+
+def _cmd_audit(args: argparse.Namespace) -> int:
+    failed: list[str] = []
+    reports: dict[str, dict] = {}
+    for key, script, takes_version in _AUDIT_STEPS:
+        forwarded = _check_forwarded(args.path, None, takes_version, args.json)
+        completed = _run_script(script, forwarded, capture=args.json)
+        if args.json:
+            report, parsed = _load_report(completed)
+            reports[key] = report
+            if completed.returncode != 0 or not parsed:
+                failed.append(key)
+        elif completed.returncode != 0:
+            failed.append(key)
+    if args.json:
+        print(json.dumps({
+            "acls": reports["acls"],
+            "rules": reports["rules"],
+            "controllers": reports["controllers"],
+            "anti_patterns": reports["anti_patterns"],
+            "summary": {"success": not failed, "failed": failed},
+        }, indent=2))
+    elif failed:
+        print("audit failed: " + ", ".join(failed), file=sys.stderr)
     return 1 if failed else 0
 
 
@@ -377,6 +410,14 @@ def _build_parser() -> argparse.ArgumentParser:
     check.add_argument("--version", choices=ODOO_VERSIONS, help="Target Odoo version for the anti-pattern check")
     _add_json(check)
     check.set_defaults(handler=_cmd_check)
+
+    audit = subparsers.add_parser(
+        "audit",
+        help="Run ACL, ir.rule, controller, and anti-pattern checks",
+    )
+    _add_optional_path(audit, "Path to the Odoo module (default: current directory)")
+    _add_json(audit)
+    audit.set_defaults(handler=_cmd_audit)
 
     xml = subparsers.add_parser("xml", help="Rewrite version-specific XML")
     _add_optional_path(xml, "Path to the Odoo module (default: current directory)")

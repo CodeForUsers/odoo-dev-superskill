@@ -38,6 +38,10 @@ class TestCliAndManifest(unittest.TestCase):
         self.assertIn("pyproject.toml", skill_install)
         self.assertIn("src/", skill_install)
         self.assertIn("bin/", skill_install)
+        self.assertEqual(
+            manifest["cli"]["commands"]["skill install"]["fallback"],
+            "odoo-superskill skill install",
+        )
         for key in (
             "autofix_linter",
             "auto_migrate_full",
@@ -47,3 +51,30 @@ class TestCliAndManifest(unittest.TestCase):
             "port_addon",
         ):
             self.assertIn(key, manifest["automation_scripts"])
+
+    def test_docs_omit_npx_skill_installer(self):
+        docs = (
+            ROOT / "SKILL.md",
+            ROOT / "references" / "cheatsheet-agent.md",
+            ROOT / "skill-manifest.json",
+        )
+        for path in docs:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("npx odoo-dev-superskill", text, path.name)
+
+    def test_cli_install_uses_github_not_npx(self):
+        manifest = json.loads((ROOT / "skill-manifest.json").read_text())
+        install = manifest["cli"]["install"]
+        joined = "\n".join(install)
+        self.assertTrue(
+            any("github.com/CodeForUsers/odoo-dev-superskill" in item for item in install),
+            joined,
+        )
+        self.assertNotIn("npx", joined)
+        self.assertTrue(any("v1.3.1" in item and ".whl" in item for item in install), joined)
+        self.assertIn(
+            "pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git",
+            install,
+        )
+        self.assertIn("pipx install .", install)
+        self.assertIn("pip install -e .", install)

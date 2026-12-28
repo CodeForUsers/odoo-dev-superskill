@@ -348,7 +348,8 @@ UNLINK_ERROR_20 = '''                raise UserError(
                                name=rec.name, state=rec.state)
                 )'''
 
-TEST_TEMPLATE = '''from odoo.tests.common import TransactionCase
+TEST_TEMPLATE = '''from odoo.exceptions import ValidationError
+from odoo.tests.common import TransactionCase
 from odoo.tests import tagged
 
 
@@ -369,6 +370,16 @@ class Test{class_name}(TransactionCase):
         self.assertTrue(self.record.exists())
         self.assertEqual(self.record.state, "draft")
 
+    def test_read_{model_under}(self):
+        """Test: read a record."""
+        self.assertEqual(self.record.name, "Test Record")
+        self.assertEqual(self.record.state, "draft")
+
+    def test_write_{model_under}(self):
+        """Test: update a record."""
+        self.record.write({{"name": "Updated Record"}})
+        self.assertEqual(self.record.name, "Updated Record")
+
     def test_action_confirm_{model_under}(self):
         """Test: confirm transitions to confirmed state."""
         self.record.action_confirm()
@@ -378,6 +389,25 @@ class Test{class_name}(TransactionCase):
         """Test: cancel transitions to cancelled state."""
         self.record.action_cancel()
         self.assertEqual(self.record.state, "cancelled")
+
+    def test_unlink_{model_under}(self):
+        """Test: unlink a cancelled record."""
+        self.record.action_cancel()
+        record_id = self.record.id
+        self.record.unlink()
+        self.assertFalse(self.env["{model_name}"].browse(record_id).exists())
+
+    def test_compute_display_name_{model_under}(self):
+        """Test: computed display_name."""
+        self.assertEqual(self.record.display_name, self.record.name)
+
+    def test_constraint_name_required_{model_under}(self):
+        """Test: name is required."""
+        with self.assertRaises(ValidationError):
+            self.env["{model_name}"].create({{
+                "name": False,
+                "company_id": self.env.company.id,
+            }})
 '''
 
 README_DESCRIPTION = """{module_title}
