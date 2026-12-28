@@ -47,3 +47,41 @@ class TestCliAndManifest(unittest.TestCase):
             "port_addon",
         ):
             self.assertIn(key, manifest["automation_scripts"])
+
+    def test_public_docs_do_not_mention_npx_skill_install(self):
+        for rel in ("SKILL.md", "references/cheatsheet-agent.md", "skill-manifest.json"):
+            text = (ROOT / rel).read_text()
+            self.assertNotIn("npx odoo-dev-superskill", text, rel)
+
+    def test_manifest_cli_install_uses_github_not_npx(self):
+        manifest = json.loads((ROOT / "skill-manifest.json").read_text())
+        install = "\n".join(manifest["cli"]["install"])
+        self.assertIn("github.com/CodeForUsers/odoo-dev-superskill", install)
+        self.assertNotIn("npx", install)
+        self.assertEqual(
+            manifest["cli"]["install"],
+            [
+                "pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl",
+                "pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git",
+                "pipx install .",
+                "pip install -e .",
+            ],
+        )
+        self.assertEqual(
+            manifest["cli"]["commands"]["skill install"]["fallback"],
+            "odoo-superskill skill install",
+        )
+
+    def test_skill_md_documents_github_cli_install(self):
+        skill = (ROOT / "SKILL.md").read_text()
+        self.assertIn(
+            "https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl",
+            skill,
+        )
+        self.assertIn(
+            "pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git",
+            skill,
+        )
+        self.assertIn("odoo-superskill skill install", skill)
+        self.assertNotIn("npx", skill)
+        self.assertNotIn("npm", skill)

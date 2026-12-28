@@ -134,9 +134,14 @@ class AclChecker:
             with open(filepath, "r", encoding="utf-8") as f:
                 reader = csv.DictReader(f)
 
-                # Handle files with comment lines (starting with #)
+                # Handle files with comment lines (starting with #).
+                # DictReader yields None for missing columns on short/comment rows.
                 for row in reader:
-                    model_ref = row.get("model_id:id", "").strip()
+                    row_id = (row.get("id") or "").lstrip()
+                    if row_id.startswith("#"):
+                        continue
+
+                    model_ref = (row.get("model_id:id") or "").strip()
 
                     if not model_ref or model_ref.startswith("#"):
                         continue
@@ -198,7 +203,7 @@ class AclChecker:
             for model_name, filepath in sorted(self.models_found.items()):
                 models_list.append({
                     "model": model_name,
-                    "file": os.path.relpath(filepath, self.module_path),
+                    "file": filepath,
                     "has_acl": model_name in self.acl_models
                 })
             print(json.dumps({

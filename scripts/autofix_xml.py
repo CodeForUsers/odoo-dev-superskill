@@ -22,52 +22,109 @@ Exit codes:
 
 import argparse
 import ast
+import html
 import os
 import re
 import sys
 
+_LEAF_OP_MAP = {"=": "=="}
+_PREC_OR = 1
+_PREC_AND = 2
+_PREC_ATOM = 3
+
+
+def _format_domain_value(val):
+    if isinstance(val, str):
+        return f"'{val}'"
+    if isinstance(val, bool):
+        return str(val)
+    return str(val)
+
+
+def _is_domain_leaf(item):
+    return (
+        isinstance(item, (list, tuple))
+        and len(item) == 3
+        and isinstance(item[0], str)
+        and isinstance(item[1], str)
+    )
+
+
+def _leaf_to_python(item):
+    field, op, val = item
+    py_op = _LEAF_OP_MAP.get(op, op)
+    return f"{field} {py_op} {_format_domain_value(val)}"
+
+
+def _wrap_if_needed(expr, prec, min_prec):
+    if prec < min_prec:
+        return f"({expr})"
+    return expr
+
+
+def _parse_domain_tokens(tokens):
+    """Parse one prefix-domain expression. Returns (expr, precedence)."""
+    if not tokens:
+        raise ValueError("incomplete domain")
+    item = tokens.pop(0)
+    if item == "!":
+        expr, prec = _parse_domain_tokens(tokens)
+        return f"not {_wrap_if_needed(expr, prec, _PREC_ATOM)}", _PREC_ATOM
+    if item in ("&", "|"):
+        left, left_prec = _parse_domain_tokens(tokens)
+        right, right_prec = _parse_domain_tokens(tokens)
+        join_op = "and" if item == "&" else "or"
+        join_prec = _PREC_AND if item == "&" else _PREC_OR
+        left = _wrap_if_needed(left, left_prec, join_prec)
+        right = _wrap_if_needed(right, right_prec, join_prec)
+        return f"{left} {join_op} {right}", join_prec
+    if _is_domain_leaf(item):
+        return _leaf_to_python(item), _PREC_ATOM
+    raise ValueError(f"invalid domain item: {item!r}")
+
+
+def _domain_list_to_python(domain):
+    tokens = list(domain)
+    if not tokens:
+        return "True"
+    parts = []
+    while tokens:
+        expr, prec = _parse_domain_tokens(tokens)
+        parts.append((expr, prec))
+    if len(parts) == 1:
+        return parts[0][0]
+    return " and ".join(
+        _wrap_if_needed(expr, prec, _PREC_AND) for expr, prec in parts
+    )
+
+
+def _unescape_xml_entities(value):
+    if isinstance(value, str):
+        return html.unescape(value)
+    return value
+
+
 def convert_domain_to_python(domain_str):
-    """Convert an Odoo domain list string to a Python evaluation string.
-    Example: "[('state', '=', 'draft')]" -> "state == 'draft'"
+    """Convert an Odoo domain list to a Python evaluation string.
+
+    Adjacent leaves are implicit AND. Prefix ``|`` / ``&`` become infix
+    ``or`` / ``and``. Example: "[('state', '=', 'draft')]" -> "state == 'draft'"
+    XML entities such as ``&amp;`` and ``&quot;`` are unescaped before parsing.
+    Returns None when the domain cannot be converted.
     """
     try:
-        # Evaluate string to actual list
-        domain = ast.literal_eval(domain_str)
+        if isinstance(domain_str, str):
+            domain_str = html.unescape(domain_str)
+        domain = domain_str if isinstance(domain_str, list) else ast.literal_eval(domain_str)
         if not isinstance(domain, list):
-            return domain_str # Fallback
-            
-        conditions = []
-        for item in domain:
-            if isinstance(item, tuple) and len(item) == 3:
-                field, op, val = item
-                # Format value
-                if isinstance(val, str):
-                    val_str = f"'{val}'"
-                elif isinstance(val, bool):
-                    val_str = str(val) # True/False
-                else:
-                    val_str = str(val)
-                
-                # Format operator
-                if op == '=':
-                    op = '=='
-                    
-                conditions.append(f"{field} {op} {val_str}")
-            elif isinstance(item, str):
-                # Logical operators '|', '&'
-                if item == '|':
-                    conditions.append("or")
-                elif item == '&':
-                    conditions.append("and")
-                
-        # Simple joining (this is basic and might not handle complex nesting perfectly)
-        # For a truly robust solution, a proper domain parser is needed, 
-        # but this handles 90% of basic attrs.
-        result = " ".join(conditions)
-        # Clean up consecutive operators if any logical operators were misplaced
-        return result.replace(" and and ", " and ").replace(" or or ", " or ")
+            return None
+        domain = [
+            _unescape_xml_entities(item) if isinstance(item, str) else item
+            for item in domain
+        ]
+        return _domain_list_to_python(domain)
     except Exception:
-        return domain_str # If parsing fails, return original and let human fix it
+        return None
 
 def fix_attrs(content):
     """Convert attrs="..." to invisible="..." readonly="..."."""
@@ -75,13 +132,15 @@ def fix_attrs(content):
     pattern = r'attrs="(\{.*?\})"'
     
     def replacer(match):
-        dict_str = match.group(1)
+        dict_str = html.unescape(match.group(1))
         try:
             attrs_dict = ast.literal_eval(dict_str)
             new_attrs = []
             for key, domain in attrs_dict.items():
                 if key in ('invisible', 'readonly', 'required', 'column_invisible'):
-                    py_expr = convert_domain_to_python(str(domain))
+                    py_expr = convert_domain_to_python(domain)
+                    if not py_expr or str(py_expr).lstrip().startswith("["):
+                        return match.group(0)
                     new_attrs.append(f'{key}="{py_expr}"')
             
             if new_attrs:

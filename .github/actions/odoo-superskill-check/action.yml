@@ -1,0 +1,51 @@
+name: odoo-superskill-check
+description: Run odoo-superskill check and audit against an Odoo module.
+inputs:
+  module-path:
+    description: Path to the Odoo module to check.
+    required: true
+  odoo-version:
+    description: Target Odoo version (for example 18.0).
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Configure private pipx directories
+      shell: bash
+      run: |
+        if [ -n "${RUNNER_TEMP:-}" ]; then
+          pipx_root="${RUNNER_TEMP}/odoo-superskill-pipx"
+        else
+          pipx_root="$(mktemp -d)"
+        fi
+        pipx_home="${pipx_root}/home"
+        pipx_bin_dir="${pipx_root}/bin"
+        pipx_man_dir="${pipx_root}/man"
+        mkdir -p "${pipx_home}" "${pipx_bin_dir}" "${pipx_man_dir}"
+        {
+          echo "PIPX_HOME=${pipx_home}"
+          echo "PIPX_BIN_DIR=${pipx_bin_dir}"
+          echo "PIPX_MAN_DIR=${pipx_man_dir}"
+        } >> "${GITHUB_ENV}"
+        echo "${pipx_bin_dir}" >> "${GITHUB_PATH}"
+    - name: Install pipx if missing
+      shell: bash
+      run: |
+        if ! command -v pipx >/dev/null 2>&1; then
+          python3 -m pip install --user pipx
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+        fi
+    - name: Install odoo-superskill
+      shell: bash
+      run: pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git
+    - name: Run odoo-superskill check
+      shell: bash
+      env:
+        MODULE_PATH: ${{ inputs.module-path }}
+        ODOO_VERSION: ${{ inputs.odoo-version }}
+      run: odoo-superskill check "${MODULE_PATH}" --version "${ODOO_VERSION}"
+    - name: Run odoo-superskill audit
+      shell: bash
+      env:
+        MODULE_PATH: ${{ inputs.module-path }}
+      run: odoo-superskill audit "${MODULE_PATH}" --json

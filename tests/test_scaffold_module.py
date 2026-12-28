@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import re
 import subprocess
 import sys
@@ -69,6 +70,46 @@ class TestScaffoldModule(unittest.TestCase):
                 if command[0] == "scripts/check_anti_patterns.py":
                     self.assertNotIn("Dynamic string formatting", combined)
 
+    def test_odoo_18_scaffold_has_no_coverage_warnings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = scaffold("18.0", tmp)
+            tests_path = module / "tests" / "test_demo_skill_record.py"
+            tests = tests_path.read_text()
+            compile(tests, str(tests_path), "exec")
+            self.assertIn("def test_read_demo_skill_record", tests)
+            self.assertIn("def test_write_demo_skill_record", tests)
+            self.assertIn("def test_unlink_demo_skill_record", tests)
+            self.assertIn("def test_compute_display_name_demo_skill_record", tests)
+            self.assertIn("def test_constraint_name_required_demo_skill_record", tests)
+            self.assertIn("ValidationError", tests)
+            self.assertRegex(tests, r'["\']name["\']\s*:\s*False')
+
+            model = (module / "models" / "demo_skill_record.py").read_text()
+            self.assertIn('if rec.state not in ("draft", "cancelled"):', model)
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "check_test_coverage.py"),
+                    str(module),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            combined = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, combined)
+            payload = json.loads(result.stdout)
+            warnings = "\n".join(payload.get("warnings", []))
+            for snippet in (
+                "No test found for 'read'",
+                "No test found for 'write'",
+                "No test found for 'unlink'",
+                "No test found for compute methods",
+                "No test found for constraints/validations",
+            ):
+                self.assertNotIn(snippet, warnings, combined)
+
     def test_odoo_19_security_uses_privilege_groups(self):
         with tempfile.TemporaryDirectory() as tmp:
             module = scaffold("19.0", tmp)
@@ -86,6 +127,16 @@ class TestScaffoldModule(unittest.TestCase):
             for group in groups:
                 self.assertNotIn("category_id", group)
                 self.assertIn("privilege_id", group)
+
+    def test_manifest_loads_security_xml_before_acl_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = scaffold("18.0", tmp)
+            manifest = (module / "__manifest__.py").read_text()
+            xml_pos = manifest.find("security/security.xml")
+            csv_pos = manifest.find("security/ir.model.access.csv")
+            self.assertNotEqual(xml_pos, -1, manifest)
+            self.assertNotEqual(csv_pos, -1, manifest)
+            self.assertLess(xml_pos, csv_pos, manifest)
 
 
 def _load_anti_patterns():

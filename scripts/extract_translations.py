@@ -23,6 +23,40 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, SCRIPT_DIR)
+try:
+    from detect_odoo_version import detect_from_manifest
+except ImportError:
+    detect_from_manifest = None
+
+
+def _is_translation_call(func):
+    """Return True for `_()` and `self.env._()` / `env._()` calls."""
+    if isinstance(func, ast.Name) and func.id == "_":
+        return True
+    if isinstance(func, ast.Attribute) and func.attr == "_":
+        value = func.value
+        if isinstance(value, ast.Attribute) and value.attr == "env":
+            return True
+        if isinstance(value, ast.Name) and value.id == "env":
+            return True
+    return False
+
+
+def _pot_project_version(module_path):
+    """Manifest MAJOR.MINOR, or None when it cannot be detected."""
+    if detect_from_manifest is None:
+        return None
+    return detect_from_manifest(module_path)
+
+
+def _pot_creation_stamp():
+    """UTC calendar day of this run, as YYYY-MM-DD 00:00+0000."""
+    utc_day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return f"{utc_day} 00:00+0000"
 
 
 class TranslationExtractor:
@@ -36,9 +70,11 @@ class TranslationExtractor:
     def extract(self):
         """Run extraction on all supported files."""
         for root, _dirs, files in os.walk(self.module_path):
-            # Skip hidden dirs, pycache, i18n
-            if any(part.startswith(".") or part in ("__pycache__", "i18n") 
-                   for part in root.split(os.sep)):
+            # Skip hidden dirs, pycache, i18n relative to the module.
+            rel_root = os.path.relpath(root, self.module_path)
+            parts = [] if rel_root == "." else rel_root.split(os.sep)
+            if any(part.startswith(".") or part in ("__pycache__", "i18n")
+                   for part in parts):
                 continue
 
             for filename in files:
@@ -49,7 +85,7 @@ class TranslationExtractor:
                     self._extract_from_xml(filepath)
 
     def _extract_from_python(self, filepath):
-        """Extract strings wrapped in _("...") from Python code."""
+        """Extract strings wrapped in _("...") or self.env._("...") from Python."""
         rel_path = os.path.relpath(filepath, self.module_path)
         try:
             with open(filepath, "r", encoding="utf-8") as f:
@@ -59,11 +95,10 @@ class TranslationExtractor:
             return
 
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                if isinstance(node.func, ast.Name) and node.func.id == "_":
-                    if node.args and isinstance(node.args[0], ast.Constant):
-                        if isinstance(node.args[0].value, str):
-                            self.strings.add((node.args[0].value, rel_path))
+            if isinstance(node, ast.Call) and _is_translation_call(node.func):
+                if node.args and isinstance(node.args[0], ast.Constant):
+                    if isinstance(node.args[0].value, str):
+                        self.strings.add((node.args[0].value, rel_path))
 
         # Also extract field string="" and help="" attributes
         # (This requires regex as AST doesn't preserve keyword arg values simply if they are concatenated, 
@@ -94,7 +129,12 @@ class TranslationExtractor:
         os.makedirs(i18n_dir, exist_ok=True)
         
         pot_path = os.path.join(i18n_dir, f"{self.module_name}.pot")
-        
+        odoo_version = _pot_project_version(self.module_path)
+        project_id = (
+            f"Odoo Server {odoo_version}" if odoo_version else "Odoo Server"
+        )
+        creation_stamp = _pot_creation_stamp()
+
         with open(pot_path, "w", encoding="utf-8") as f:
             f.write(f'# Translation of Odoo Server.\n')
             f.write(f'# This file contains the translation of the following modules:\n')
@@ -102,10 +142,10 @@ class TranslationExtractor:
             f.write(f'#\n')
             f.write(f'msgid ""\n')
             f.write(f'msgstr ""\n')
-            f.write(f'"Project-Id-Version: Odoo Server 17.0\\n"\n')
+            f.write(f'"Project-Id-Version: {project_id}\\n"\n')
             f.write(f'"Report-Msgid-Bugs-To: \\n"\n')
-            f.write(f'"POT-Creation-Date: 2026-07-02 00:00+0000\\n"\n')
-            f.write(f'"PO-Revision-Date: 2026-07-02 00:00+0000\\n"\n')
+            f.write(f'"POT-Creation-Date: {creation_stamp}\\n"\n')
+            f.write(f'"PO-Revision-Date: {creation_stamp}\\n"\n')
             f.write(f'"Last-Translator: \\n"\n')
             f.write(f'"Language-Team: \\n"\n')
             f.write(f'"MIME-Version: 1.0\\n"\n')

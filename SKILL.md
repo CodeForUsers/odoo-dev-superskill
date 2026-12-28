@@ -10,7 +10,7 @@ description: >
   Mirakl, Temu). Also applies if the user pastes code with models.Model, _inherit,
   fields.Many2one, <tree>, <list>, or a __manifest__.py, without mentioning Odoo explicitly.
 license: MIT
-version: 1.3.0
+version: 1.4.0
 compatibility: ["claude-code", "antigravity", "cursor", "windsurf", "codex-cli", "gemini-cli"]
 ---
 
@@ -20,7 +20,7 @@ An expert skill enabling AI agents to generate, review, refactor, and migrate
 Odoo modules from version 16.0 to 20.x, adhering to OCA Guidelines and Odoo 20
 official house rules.
 
-Skill version: **1.3.0**.
+Skill version: **1.4.0**.
 
 ### Automation: CLI first, scripts as fallback
 
@@ -33,14 +33,24 @@ to the matching file under `scripts/`. Both surfaces accept the same flags.
 | Detect version | `odoo-superskill detect --json` | `python3 scripts/detect_odoo_version.py --json` |
 | Scaffold | `odoo-superskill scaffold ...` | `python3 scripts/scaffold_module.py ...` |
 | Validate | `odoo-superskill check --version <ver>` | `python3 scripts/validate_manifest.py`, `check_acls.py`, `check_anti_patterns.py`, `check_test_coverage.py` |
+| Audit | `odoo-superskill audit --json` | `python3 scripts/check_acls.py --json`, `scripts/check_rules.py --json`, `scripts/check_controllers.py --json`, `scripts/check_anti_patterns.py --json` |
+| Run module tests | `odoo-superskill test --database <db>` | `python3 scripts/run_odoo_tests.py --database <db>` |
+| Generate tests | `odoo-superskill generate-tests [path] [--dry-run]` | `python3 scripts/generate_tests.py [path] [--dry-run]` |
+| Check translations | `odoo-superskill i18n-check [path]` | `python3 scripts/validate_po.py [path]` |
 | XML rewrite | `odoo-superskill xml --version <ver>` | `python3 scripts/autofix_xml.py --version <ver>` |
 | Safe fixes | `odoo-superskill fix <module>` | `python3 scripts/autofix_linter.py <module>` |
 | Full migration | `odoo-superskill migrate ...` | `python3 scripts/auto_migrate_full.py ...` |
 
-Install the CLI locally with `pipx install .` or `pip install -e .`. Copy the
-skill files into a workspace with `odoo-superskill skill install` or
-`npx odoo-dev-superskill`. See [skill-manifest.json](skill-manifest.json) for
-the full command catalog.
+Install the CLI from the GitHub release wheel:
+
+```bash
+pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl
+```
+
+or with `pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git`.
+From a clone, `pipx install .` or `pip install -e .` also work. Copy the skill
+files into a workspace only with `odoo-superskill skill install`. See
+[skill-manifest.json](skill-manifest.json) for the full command catalog.
 
 ---
 
@@ -79,7 +89,7 @@ Follow these 6 steps in order for any Odoo development task:
 | 2 | **Generate module structure** | `odoo-superskill scaffold` (fallback: `scripts/scaffold_module.py`), `templates/manifest/`, `templates/readme_structure/` |
 | 3 | **Write Python model(s)** | `templates/model_skeleton.py.tpl`, `references/backend-rules.md` |
 | 4 | **Write views, security, and data** | `references/frontend-ui-rules.md`, `references/backend-rules.md` |
-| 5 | **Auto-verify** with validation | `odoo-superskill check --version <ver>` (fallback: `scripts/validate_manifest.py`, `scripts/check_acls.py`, `scripts/check_anti_patterns.py`, `scripts/check_test_coverage.py`) |
+| 5 | **Auto-verify** with validation | `odoo-superskill check --version <ver>` (fallback: `scripts/validate_manifest.py`, `scripts/check_acls.py`, `scripts/check_anti_patterns.py`, `scripts/check_test_coverage.py`); security audit: `odoo-superskill audit --json` (fallback: `scripts/check_acls.py`, `scripts/check_rules.py`, `scripts/check_controllers.py`, `scripts/check_anti_patterns.py`) |
 | 6 | **Declare module maturity level** | `references/maturity-levels.md` |
 
 ---
@@ -125,7 +135,7 @@ For full details on each version, check `references/migrations-and-versions.md`.
 In Odoo 20, official agent skills are distributed directly in the core repository (`skills/odoo-guidelines`, `skills/odoo-review`, `skills/odoo-security`, `skills/odoo-web-guidelines`) following the `agentskills.io` standard. `odoo-dev-superskill` fully incorporates these house rules while expanding them with:
 - **OCA Multi-version standards** across versions 16.0 through 20.0.
 - **Automated Scaffolding & Migration tooling** (`odoo-superskill scaffold`, `odoo-superskill migrate`; fallback: `scaffold_module.py`, `auto_migrate_full.py`).
-- **AST quality inspection & autofixers** (`odoo-superskill check`; fallback: `validate_manifest.py`, `check_acls.py`, `check_anti_patterns.py`, `check_test_coverage.py`). XML rewrite is `odoo-superskill xml --version <ver>` (fallback: `python3 scripts/autofix_xml.py --version <ver>`).
+- **AST quality inspection & autofixers** (`odoo-superskill check`; fallback: `validate_manifest.py`, `check_acls.py`, `check_anti_patterns.py`, `check_test_coverage.py`). Security audit is `odoo-superskill audit --json` (fallback: `scripts/check_acls.py`, `scripts/check_rules.py`, `scripts/check_controllers.py`, `scripts/check_anti_patterns.py`). XML rewrite is `odoo-superskill xml --version <ver>` (fallback: `python3 scripts/autofix_xml.py --version <ver>`).
 - **E-commerce & marketplace connector architectures** (Amazon, eBay, Mirakl, Temu).
 
 ### Target Version Examples (Few-Shot Reasoning)

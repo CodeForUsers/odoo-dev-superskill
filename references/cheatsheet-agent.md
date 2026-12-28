@@ -19,7 +19,7 @@ Quick reference for Odoo module development (v16.0 - v20.0). Strictly adhere to 
 | **20.0** | `<list>` | `invisible="state == 'draft'"` | `_read_group()` | Hoot |
 
 ## 3. Mandatory Workflow
-Prefer `odoo-superskill` when `command -v odoo-superskill` succeeds. Otherwise fall back to the matching file under `scripts/`. Copy the skill with `odoo-superskill skill install` or `npx odoo-dev-superskill`.
+Prefer `odoo-superskill` when `command -v odoo-superskill` succeeds. Otherwise fall back to the matching file under `scripts/`. Copy the skill with `odoo-superskill skill install`.
 
 1. Detect version:
    * CLI: `odoo-superskill detect --json`
@@ -30,11 +30,18 @@ Prefer `odoo-superskill` when `command -v odoo-superskill` succeeds. Otherwise f
 3. Develop logic (models, views, security, tests).
 4. Run validation:
    * CLI: `odoo-superskill check --version <ver> --json`
+   * Security audit: `odoo-superskill audit --json`
+   * Generate missing tests: `odoo-superskill generate-tests`
+   * Validate translations: `odoo-superskill i18n-check`
    * Fallback:
      * `python3 scripts/check_anti_patterns.py --version <ver> --json`
      * `python3 scripts/check_acls.py --json`
+     * `python3 scripts/check_rules.py --json`
+     * `python3 scripts/check_controllers.py --json`
      * `python3 scripts/check_test_coverage.py --json`
      * `python3 scripts/validate_manifest.py --json`
+     * `python3 scripts/generate_tests.py`
+     * `python3 scripts/validate_po.py`
 5. Apply auto-fixes:
    * CLI: `odoo-superskill fix <module>`
    * Fallback: `python3 scripts/autofix_linter.py <module>`

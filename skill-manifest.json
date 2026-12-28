@@ -1,7 +1,7 @@
 {
   "name": "odoo-dev-superskill",
-  "version": "1.3.0",
-  "description": "Expert guidelines, architectural templates, and automation tools for Odoo module development, migration, and quality audit.",
+  "version": "1.4.0",
+  "description": "Odoo agent skill and odoo-superskill CLI for scaffolding, checking, auditing, testing, and migrating OCA-compliant modules from 16.0 to 20.0.",
   "compatibility": {
     "odoo_versions": ["16.0", "17.0", "18.0", "19.0", "20.0"],
     "agents": ["claude-code", "antigravity", "cursor", "windsurf", "gemini-cli", "codex-cli"]
@@ -38,7 +38,12 @@
   },
   "cli": {
     "command": "odoo-superskill",
-    "install": ["pipx install .", "pip install -e ."],
+    "install": [
+      "pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl",
+      "pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git",
+      "pipx install .",
+      "pip install -e ."
+    ],
     "detect_available": "command -v odoo-superskill",
     "fallback": "python3 scripts/<script>.py",
     "description": "Primary automation surface. Use odoo-superskill when it is on PATH; otherwise run the matching script under automation_scripts.",
@@ -85,6 +90,24 @@
         "fallback": "scripts/validate_manifest.py, scripts/check_acls.py, scripts/check_anti_patterns.py, scripts/check_test_coverage.py",
         "description": "Runs manifest, ACL, anti-pattern, and coverage checks in one command."
       },
+      "audit": {
+        "command": "odoo-superskill audit",
+        "args": ["path", "--json"],
+        "fallback": "scripts/check_acls.py, scripts/check_rules.py, scripts/check_controllers.py, scripts/check_anti_patterns.py",
+        "description": "Runs ACL, ir.rule, controller, and anti-pattern checks in one command."
+      },
+      "test": {
+        "command": "odoo-superskill test",
+        "args": ["path", "--database", "--odoo-bin"],
+        "fallback": "scripts/run_odoo_tests.py",
+        "description": "Runs the module tests with odoo-bin using -d, -i, --test-enable, --stop-after-init, and --test-tags /<module>."
+      },
+      "generate-tests": {
+        "command": "odoo-superskill generate-tests",
+        "args": ["path", "--dry-run"],
+        "fallback": "scripts/generate_tests.py",
+        "description": "Generates missing TransactionCase test files for models that do not already have tests/test_<model_under>.py."
+      },
       "xml": {
         "command": "odoo-superskill xml",
         "args": ["path", "--version"],
@@ -102,6 +125,12 @@
         "args": ["path"],
         "fallback": "scripts/extract_translations.py",
         "description": "Extracts translatable strings from a module into a POT file."
+      },
+      "i18n-check": {
+        "command": "odoo-superskill i18n-check",
+        "args": ["path"],
+        "fallback": "scripts/validate_po.py",
+        "description": "Validates PO and POT files: unpaired msgid/msgstr, missing module POT when translation calls exist, and empty language msgstr values."
       },
       "migrate-create": {
         "command": "odoo-superskill migrate-create",
@@ -136,7 +165,7 @@
       "skill install": {
         "command": "odoo-superskill skill install",
         "args": ["--dest"],
-        "fallback": "npx odoo-dev-superskill",
+        "fallback": "odoo-superskill skill install",
         "description": "Copies SKILL.md, README.md, LICENSE, skill-manifest.json, pyproject.toml, src/, bin/, references, scripts, and templates into an agent skills directory."
       }
     }
@@ -178,11 +207,35 @@
       "args": ["path", "--json"],
       "description": "Fallback for odoo-superskill acls. Scans models directory and checks that every defined model has a security access rule."
     },
+    "check_rules": {
+      "path": "scripts/check_rules.py",
+      "cli": "odoo-superskill audit",
+      "args": ["path", "--json"],
+      "description": "Fallback for ir.rule checks used by odoo-superskill audit. Reports missing multi-company rules, empty domain_force values, and global rules on models without company_id."
+    },
+    "check_controllers": {
+      "path": "scripts/check_controllers.py",
+      "cli": "odoo-superskill audit",
+      "args": ["path", "--json"],
+      "description": "Fallback for controller checks used by odoo-superskill audit. Reports routes missing auth and public JSON endpoints without csrf=False."
+    },
     "check_coverage": {
       "path": "scripts/check_test_coverage.py",
       "cli": "odoo-superskill coverage",
       "args": ["path", "--json"],
       "description": "Fallback for odoo-superskill coverage. Verifies if the module includes tests and checks basic code coverage indicators."
+    },
+    "run_odoo_tests": {
+      "path": "scripts/run_odoo_tests.py",
+      "cli": "odoo-superskill test",
+      "args": ["path", "--database", "--odoo-bin"],
+      "description": "Fallback for odoo-superskill test. Runs the module tests with odoo-bin using -d, -i, --test-enable, --stop-after-init, and --test-tags /<module>."
+    },
+    "generate_tests": {
+      "path": "scripts/generate_tests.py",
+      "cli": "odoo-superskill generate-tests",
+      "args": ["path", "--dry-run"],
+      "description": "Fallback for odoo-superskill generate-tests. Creates missing tests/test_<model_under>.py files and updates tests/__init__.py without modifying existing test files."
     },
     "validate_repo_consistency": {
       "path": "scripts/validate_repo_consistency.py",
@@ -213,6 +266,12 @@
       "cli": "odoo-superskill i18n",
       "args": ["path"],
       "description": "Fallback for odoo-superskill i18n. Extracts translatable strings from a module into a POT file."
+    },
+    "validate_po": {
+      "path": "scripts/validate_po.py",
+      "cli": "odoo-superskill i18n-check",
+      "args": ["path"],
+      "description": "Fallback for odoo-superskill i18n-check. Validates PO and POT files: unpaired msgid/msgstr, missing module POT when translation calls exist, and empty language msgstr values."
     },
     "migrate_code_patterns": {
       "path": "scripts/migrate_code_patterns.py",

@@ -18,23 +18,49 @@ class LinterAutofixer:
         self.script_dir = os.path.dirname(os.path.abspath(__file__))
         
     def run_command(self, script_name, extra_args=None):
-        """Execute a validation script and return its JSON output."""
+        """Execute a validation script and return its JSON output.
+
+        Returns None when the checker cannot be started or stdout is not JSON.
+        Linters may exit 1 when they find issues; that is not treated as failure.
+        """
         script_path = os.path.join(self.script_dir, script_name)
-        cmd = ["python3", script_path, self.module_path, "--json"]
+        cmd = [sys.executable, script_path, self.module_path, "--json"]
         if extra_args:
             cmd.extend(extra_args)
-            
-        result = subprocess.run(cmd, capture_output=True, text=True)
+
+        try:
+            result = subprocess.run(cmd, capture_output=True, text=True)
+        except OSError as exc:
+            print(
+                f"Error: failed to run {script_name}: {exc}",
+                file=sys.stderr,
+            )
+            return None
         # We ignore exit code since linters return 1 when finding issues
         try:
-            return json.loads(result.stdout)
-        except json.JSONDecodeError as e:
-            return {}
+            payload = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            print(
+                f"Error: {script_name} did not return JSON.",
+                file=sys.stderr,
+            )
+            if result.stderr:
+                print(result.stderr, file=sys.stderr, end="")
+            return None
+        if not isinstance(payload, dict):
+            print(
+                f"Error: {script_name} did not return a JSON object.",
+                file=sys.stderr,
+            )
+            return None
+        return payload
 
     def fix_acls(self):
         """Automatically create missing ACL entries for models."""
         print("Checking missing ACLs...")
         report = self.run_command("check_acls.py")
+        if report is None:
+            return False
         models = report.get("models", [])
         missing_models = [m for m in models if not m["has_acl"]]
         
@@ -68,6 +94,8 @@ class LinterAutofixer:
         """Fix automated Python and XML anti-patterns."""
         print("Checking anti-patterns...")
         report = self.run_command("check_anti_patterns.py")
+        if report is None:
+            return False
         findings = report.get("findings", [])
         
         if not findings:
@@ -105,7 +133,7 @@ class LinterAutofixer:
                         modified = True
                         
                 # Case 2: XML view tag <tree> in Odoo 18.0+
-                elif "use of <tree> tag" in msg.lower() or "list view tag" in msg.lower():
+                elif "<tree> tag found" in msg or "</tree> closing tag" in msg:
                     orig = lines[line_idx]
                     new_line = orig.replace("<tree", "<list").replace("</tree>", "</list>")
                     if new_line != orig:
@@ -143,8 +171,10 @@ def main():
         sys.exit(1)
         
     fixer = LinterAutofixer(module_path)
-    fixer.fix_acls()
-    fixer.fix_anti_patterns()
+    acls_ok = fixer.fix_acls()
+    patterns_ok = fixer.fix_anti_patterns()
+    if not acls_ok or not patterns_ok:
+        sys.exit(1)
     print("\nAutofix run completed.")
 
 if __name__ == "__main__":

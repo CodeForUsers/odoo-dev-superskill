@@ -60,8 +60,8 @@ MANIFEST_TEMPLATE = '''{{
         "mail",
     ],
     "data": [
-        "security/ir.model.access.csv",
         "security/security.xml",
+        "security/ir.model.access.csv",
 {views_data}    ],
     "demo": [
         "demo/demo_data.xml",
@@ -350,6 +350,7 @@ UNLINK_ERROR_20 = '''                raise UserError(
 
 TEST_TEMPLATE = '''from odoo.tests.common import TransactionCase
 from odoo.tests import tagged
+from odoo.exceptions import ValidationError
 
 
 @tagged("post_install", "-at_install")
@@ -378,6 +379,46 @@ class Test{class_name}(TransactionCase):
         """Test: cancel transitions to cancelled state."""
         self.record.action_cancel()
         self.assertEqual(self.record.state, "cancelled")
+
+    def test_read_{model_under}(self):
+        """Test: read the record name and state."""
+        values = self.record.read(["name", "state"])[0]
+        self.assertEqual(values["name"], "Test Record")
+        self.assertEqual(values["state"], "draft")
+
+    def test_write_{model_under}(self):
+        """Test: write updates the record name."""
+        self.record.write({{"name": "Updated Record"}})
+        self.assertEqual(self.record.name, "Updated Record")
+
+    def test_unlink_{model_under}(self):
+        """Test: unlink is allowed in draft and cancelled states."""
+        draft = self.env["{model_name}"].create({{
+            "name": "Draft To Unlink",
+            "company_id": self.env.company.id,
+        }})
+        draft.unlink()
+        self.assertFalse(draft.exists())
+
+        cancelled = self.env["{model_name}"].create({{
+            "name": "Cancelled To Unlink",
+            "company_id": self.env.company.id,
+        }})
+        cancelled.action_cancel()
+        cancelled.unlink()
+        self.assertFalse(cancelled.exists())
+
+    def test_compute_display_name_{model_under}(self):
+        """Test: compute display_name from the record name."""
+        self.assertEqual(self.record.display_name, self.record.name)
+
+    def test_constraint_name_required_{model_under}(self):
+        """Test: creating a record without a name raises ValidationError."""
+        with self.assertRaises(ValidationError):
+            self.env["{model_name}"].create({{
+                "name": False,
+                "company_id": self.env.company.id,
+            }})
 '''
 
 README_DESCRIPTION = """{module_title}

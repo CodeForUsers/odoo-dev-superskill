@@ -267,14 +267,14 @@ class TestCoverageChecker:
                 models_list.append({
                     "model_name": model["model_name"],
                     "class_name": model["class_name"],
-                    "file": os.path.relpath(model["file"], self.module_path)
+                    "file": model["file"],
                 })
             test_classes_list = []
             for tc in self.test_classes:
                 test_classes_list.append({
                     "name": tc["name"],
                     "base": tc["base"],
-                    "file": os.path.relpath(tc["file"], self.module_path)
+                    "file": tc["file"],
                 })
             print(json.dumps({
                 "models": models_list,

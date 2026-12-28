@@ -2,6 +2,10 @@
 
 Each subcommand forwards to the matching script under ``data_root()/scripts``
 and keeps that script's exit code. ``check`` runs the four validators.
+``audit`` runs acls, rules, controllers, and anti-patterns.
+``test`` runs the module tests through odoo-bin.
+``generate-tests`` writes missing TransactionCase files for module models.
+``i18n-check`` validates PO and POT files in a module.
 ``skill install`` copies the skill files into an agent skills directory.
 """
 
@@ -44,6 +48,12 @@ _CHECK_STEPS = (
     ("acls", "check_acls.py", False),
     ("anti_patterns", "check_anti_patterns.py", True),
     ("coverage", "check_test_coverage.py", False),
+)
+_AUDIT_STEPS = (
+    ("acls", "check_acls.py"),
+    ("rules", "check_rules.py"),
+    ("controllers", "check_controllers.py"),
+    ("anti_patterns", "check_anti_patterns.py"),
 )
 _COPY_IGNORE = shutil.ignore_patterns(
     "__pycache__",
@@ -184,6 +194,49 @@ def _cmd_check(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def _cmd_audit(args: argparse.Namespace) -> int:
+    failed: list[str] = []
+    reports: dict[str, dict] = {}
+    for key, script in _AUDIT_STEPS:
+        forwarded = _path_args(args.path)
+        if args.json:
+            forwarded.append("--json")
+        completed = _run_script(script, forwarded, capture=args.json)
+        if args.json:
+            report, parsed = _load_report(completed)
+            reports[key] = report
+            if completed.returncode != 0 or not parsed:
+                failed.append(key)
+        elif completed.returncode != 0:
+            failed.append(key)
+    if args.json:
+        print(json.dumps({
+            "acls": reports["acls"],
+            "rules": reports["rules"],
+            "controllers": reports["controllers"],
+            "anti_patterns": reports["anti_patterns"],
+            "summary": {"success": not failed, "failed": failed},
+        }, indent=2))
+    elif failed:
+        print("audit failed: " + ", ".join(failed), file=sys.stderr)
+    return 1 if failed else 0
+
+
+def _cmd_test(args: argparse.Namespace) -> int:
+    forwarded = _path_args(args.path)
+    forwarded.extend(["--database", args.database])
+    if args.odoo_bin:
+        forwarded.extend(["--odoo-bin", args.odoo_bin])
+    return _run_script("run_odoo_tests.py", forwarded).returncode
+
+
+def _cmd_generate_tests(args: argparse.Namespace) -> int:
+    forwarded = _path_args(args.path)
+    if args.dry_run:
+        forwarded.append("--dry-run")
+    return _run_script("generate_tests.py", forwarded).returncode
+
+
 def _cmd_xml(args: argparse.Namespace) -> int:
     forwarded = _path_args(args.path)
     forwarded.extend(["--version", args.version])
@@ -196,6 +249,10 @@ def _cmd_fix(args: argparse.Namespace) -> int:
 
 def _cmd_i18n(args: argparse.Namespace) -> int:
     return _run_script("extract_translations.py", _path_args(args.path)).returncode
+
+
+def _cmd_i18n_check(args: argparse.Namespace) -> int:
+    return _run_script("validate_po.py", _path_args(args.path)).returncode
 
 
 def _cmd_migrate_create(args: argparse.Namespace) -> int:
@@ -378,6 +435,32 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_json(check)
     check.set_defaults(handler=_cmd_check)
 
+    audit = subparsers.add_parser(
+        "audit",
+        help="Run ACL, ir.rule, controller, and anti-pattern checks",
+    )
+    _add_optional_path(audit, "Path to the Odoo module (default: current directory)")
+    _add_json(audit)
+    audit.set_defaults(handler=_cmd_audit)
+
+    test = subparsers.add_parser("test", help="Run module tests with odoo-bin")
+    _add_optional_path(test, "Path to the Odoo module (default: current directory)")
+    test.add_argument("--database", required=True, help="Database name passed to odoo-bin")
+    test.add_argument("--odoo-bin", help="odoo-bin path or command name (default: odoo-bin)")
+    test.set_defaults(handler=_cmd_test)
+
+    generate_tests = subparsers.add_parser(
+        "generate-tests",
+        help="Generate missing TransactionCase tests for module models",
+    )
+    _add_optional_path(generate_tests, "Path to the Odoo module (default: current directory)")
+    generate_tests.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print paths that would be created and write nothing",
+    )
+    generate_tests.set_defaults(handler=_cmd_generate_tests)
+
     xml = subparsers.add_parser("xml", help="Rewrite version-specific XML")
     _add_optional_path(xml, "Path to the Odoo module (default: current directory)")
     xml.add_argument("--version", required=True, choices=XML_VERSIONS, help="Target Odoo version")
@@ -390,6 +473,10 @@ def _build_parser() -> argparse.ArgumentParser:
     i18n = subparsers.add_parser("i18n", help="Extract translatable strings into a POT file")
     _add_optional_path(i18n, "Path to the Odoo module (default: current directory)")
     i18n.set_defaults(handler=_cmd_i18n)
+
+    i18n_check = subparsers.add_parser("i18n-check", help="Validate PO and POT files")
+    _add_optional_path(i18n_check, "Path to the Odoo module (default: current directory)")
+    i18n_check.set_defaults(handler=_cmd_i18n_check)
 
     migrate_create = subparsers.add_parser("migrate-create", help="Scaffold migration scripts")
     _add_optional_path(migrate_create, "Path to the Odoo module (default: current directory)")

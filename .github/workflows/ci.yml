@@ -9,13 +9,13 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
       - name: Install package
         run: python3 -m pip install -e .
       - name: Validate repository consistency
@@ -35,3 +35,4 @@ jobs:
           odoo-superskill scaffold --name demo_skill --title "Demo Skill" --version 20.0 --models demo.skill.record --output /tmp/scaffold20
           odoo-superskill check /tmp/scaffold16/demo_skill --version 16.0
           odoo-superskill check /tmp/scaffold20/demo_skill --version 20.0
+          odoo-superskill audit /tmp/scaffold20/demo_skill --json

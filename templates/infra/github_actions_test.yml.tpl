@@ -14,6 +14,19 @@ on:
       - "{{ odoo_version }}"
 
 jobs:
+  superskill-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run odoo-superskill check
+        uses: CodeForUsers/odoo-dev-superskill/.github/actions/odoo-superskill-check@main
+        with:
+          # Replace module with your addon technical name or module path
+          module-path: module
+          odoo-version: "{{ odoo_version }}"
+
   test:
     runs-on: ubuntu-latest
     env:

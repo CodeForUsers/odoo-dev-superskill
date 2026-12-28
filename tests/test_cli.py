@@ -19,9 +19,13 @@ SUBCOMMANDS = (
     "anti-patterns",
     "coverage",
     "check",
+    "audit",
+    "test",
+    "generate-tests",
     "xml",
     "fix",
     "i18n",
+    "i18n-check",
     "migrate-create",
     "migrate-patterns",
     "port",
@@ -75,6 +79,7 @@ class TestOdooSuperskillCli(unittest.TestCase):
         self.assertIn("usage:", output.lower())
         for name in SUBCOMMANDS:
             self.assertIn(name, output)
+        self.assertRegex(output, r"(?m)^\s+test\s+")
 
     def test_scaffold_help_lists_flags(self):
         result = self.run_cli("scaffold", "--help")
@@ -128,6 +133,102 @@ class TestOdooSuperskillCli(unittest.TestCase):
                 self.assertTrue(payload[key]["summary"]["success"])
             self.assertTrue(payload["summary"]["success"])
             self.assertEqual(payload["summary"]["failed"], [])
+            self.assertEqual(
+                set(payload),
+                {"manifest", "acls", "anti_patterns", "coverage", "summary"},
+            )
+            self.assertNotIn("rules", payload)
+            self.assertNotIn("controllers", payload)
+
+    def test_audit_json_aggregates_four_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scaffold = self.run_cli(
+                "scaffold",
+                "--name", "demo_cli",
+                "--title", "Demo CLI",
+                "--version", "18.0",
+                "--models", "demo.cli.record",
+                "--output", tmp,
+            )
+            self.assertEqual(scaffold.returncode, 0, scaffold.stdout + scaffold.stderr)
+            module = Path(tmp) / "demo_cli"
+
+            result = self.run_cli("audit", str(module), "--json")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            payload = json.loads(result.stdout)
+            for key in ("acls", "rules", "controllers", "anti_patterns"):
+                self.assertIsInstance(payload[key], dict)
+                self.assertIn("summary", payload[key])
+                self.assertTrue(payload[key]["summary"]["success"])
+            self.assertTrue(payload["summary"]["success"])
+            self.assertEqual(payload["summary"]["failed"], [])
+            self.assertEqual(
+                set(payload),
+                {"acls", "rules", "controllers", "anti_patterns", "summary"},
+            )
+            self.assertNotIn("manifest", payload)
+            self.assertNotIn("coverage", payload)
+
+            check = self.run_cli("check", str(module), "--version", "18.0", "--json")
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+            check_payload = json.loads(check.stdout)
+            self.assertEqual(
+                set(check_payload),
+                {"manifest", "acls", "anti_patterns", "coverage", "summary"},
+            )
+            self.assertNotIn("rules", check_payload)
+            self.assertNotIn("controllers", check_payload)
+
+    def test_audit_json_failure_exits_1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_cli("audit", tmp, "--json")
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 1, output)
+            payload = json.loads(result.stdout)
+            self.assertFalse(payload["summary"]["success"])
+            self.assertTrue(payload["summary"]["failed"])
+            self.assertIn("acls", payload["summary"]["failed"])
+            for key in ("acls", "rules", "controllers", "anti_patterns"):
+                self.assertIsInstance(payload[key], dict)
+
+    def test_audit_rules_failure_exits_1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = Path(tmp) / "demo_audit_rules"
+            (module / "models").mkdir(parents=True)
+            (module / "security").mkdir()
+            (module / "__init__.py").write_text("")
+            (module / "__manifest__.py").write_text(
+                "{'name': 'Demo Audit Rules', 'version': '18.0.1.0.0', "
+                "'depends': ['base']}\n"
+            )
+            (module / "models" / "demo.py").write_text(
+                "from odoo import fields, models\n\n"
+                "class DemoCompany(models.Model):\n"
+                '    _name = "demo.company"\n'
+                '    _description = "Demo Company"\n'
+                '    company_id = fields.Many2one("res.company")\n'
+            )
+            (module / "security" / "ir.model.access.csv").write_text(
+                "id,name,model_id:id,group_id:id,perm_read,perm_write,"
+                "perm_create,perm_unlink\n"
+                "access_demo_company,demo.company,model_demo_company,"
+                "base.group_user,1,1,1,0\n"
+            )
+            result = self.run_cli("audit", str(module), "--json")
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 1, output)
+            payload = json.loads(result.stdout)
+            self.assertFalse(payload["summary"]["success"])
+            self.assertIn("rules", payload["summary"]["failed"])
+            self.assertTrue(payload["acls"]["summary"]["success"])
+            self.assertFalse(payload["rules"]["summary"]["success"])
+
+    def test_audit_text_failure_lists_failed_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_cli("audit", tmp)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("audit failed:", result.stderr)
+            self.assertIn("acls", result.stderr)
 
     def test_check_json_failure_exits_1(self):
         with tempfile.TemporaryDirectory() as tmp:

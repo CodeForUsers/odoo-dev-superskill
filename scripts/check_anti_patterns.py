@@ -34,6 +34,53 @@ except ImportError:
 _STRING_LITERAL_RE = re.compile(
     r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''
 )
+_SQL_INJECTION_MESSAGE = (
+    "Potential SQL injection: string formatting/concatenation "
+    "in cr.execute(). Use parameterized queries or SQL() wrapper."
+)
+_SUDO_MESSAGE = (
+    "Use of sudo(). Review if privilege escalation is necessary "
+    "and keep it scoped to the minimum."
+)
+
+
+def _is_cursor_name(name):
+    """Return True for cursor names ``cr`` and any name ending in ``_cr``."""
+    return name == "cr" or name.endswith("_cr")
+
+
+def _is_cursor_execute(node):
+    """Return True for cr.execute(...), *_cr.execute(...), and bare _cr.execute."""
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    if not isinstance(func, ast.Attribute) or func.attr != "execute":
+        return False
+    value = func.value
+    if isinstance(value, ast.Name) and _is_cursor_name(value.id):
+        return True
+    return isinstance(value, ast.Attribute) and _is_cursor_name(value.attr)
+
+
+def _unsafe_sql_argument(node):
+    """Return True when the first execute() argument is dynamically built."""
+    if isinstance(node, ast.JoinedStr):
+        return True
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mod, ast.Add)):
+        return True
+    if isinstance(node, ast.Call):
+        func = node.func
+        return isinstance(func, ast.Attribute) and func.attr == "format"
+    return False
+
+
+def _is_sudo_call(node):
+    """Return True for any .sudo(...) call."""
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "sudo"
+    )
 
 
 def translation_uses_dynamic_format(line):
@@ -84,10 +131,12 @@ class AntiPatternChecker:
         import fnmatch
 
         for root, _dirs, files in os.walk(self.module_path):
-            # Skip hidden directories and __pycache__
+            # Skip hidden directories and __pycache__ relative to the module.
+            rel_root = os.path.relpath(root, self.module_path)
+            parts = [] if rel_root == "." else rel_root.split(os.sep)
             if any(
                 part.startswith(".") or part == "__pycache__"
-                for part in root.split(os.sep)
+                for part in parts
             ):
                 continue
 
@@ -113,9 +162,12 @@ class AntiPatternChecker:
 
         try:
             with open(filepath, "r", encoding="utf-8") as f:
-                lines = f.readlines()
+                source = f.read()
         except (OSError, UnicodeDecodeError):
             return
+
+        lines = source.splitlines(keepends=True)
+        self._check_python_ast(filepath, source)
 
         for i, line in enumerate(lines, start=1):
             stripped = line.strip()
@@ -154,20 +206,6 @@ class AntiPatternChecker:
                                 "logged or re-raised, not silently swallowed."
                             )
                         break
-
-            # 4. SQL injection via string concatenation
-            if re.search(
-                r'cr\.execute\s*\(\s*["\'].*["\']\s*%\s*\(', stripped
-            ) or re.search(
-                r'cr\.execute\s*\(\s*["\'].*["\']\s*\+', stripped
-            ) or re.search(
-                r'cr\.execute\s*\(\s*f["\']', stripped
-            ):
-                self._add_finding(
-                    filepath, i, "ERROR",
-                    "Potential SQL injection: string formatting/concatenation "
-                    "in cr.execute(). Use parameterized queries or SQL() wrapper."
-                )
 
             # 5. Deprecated record._cr, record._uid, record._context (19.0+)
             if self.odoo_version and self.odoo_version >= "19.0":
@@ -232,14 +270,49 @@ class AntiPatternChecker:
                         "Use models.Constraint, models.Index or models.UniqueIndex."
                     )
 
-            # 11. Using sudo() without apparent reason
-            sudo_count = stripped.count(".sudo()")
-            if sudo_count > 1:
+    def _check_python_ast(self, filepath, source):
+        """Flag unsafe SQL execute() arguments and any sudo() call."""
+        try:
+            tree = ast.parse(source)
+        except SyntaxError:
+            self._check_python_sql_and_sudo_fallback(filepath, source)
+            return
+
+        for node in ast.walk(tree):
+            if _is_cursor_execute(node) and node.args:
+                if _unsafe_sql_argument(node.args[0]):
+                    self._add_finding(
+                        filepath, node.lineno, "ERROR", _SQL_INJECTION_MESSAGE
+                    )
+            if _is_sudo_call(node):
                 self._add_finding(
-                    filepath, i, "WARNING",
-                    f"Multiple sudo() calls ({sudo_count}) on one line. "
-                    "Review if all are necessary."
+                    filepath, node.lineno, "WARNING", _SUDO_MESSAGE
                 )
+
+    def _check_python_sql_and_sudo_fallback(self, filepath, source):
+        """Regex fallback when the file cannot be parsed as Python."""
+        for match in re.finditer(
+            r"(?:\b(?:\w*_cr|cr)\.execute)\s*\(",
+            source,
+        ):
+            start = match.end()
+            snippet = source[start:start + 400]
+            first_arg = snippet.split(",", 1)[0]
+            if re.search(r'f["\']|\.format\s*\(|["\']\s*[%+]|%\s*\(', first_arg):
+                line_num = source.count("\n", 0, match.start()) + 1
+                line = source.splitlines()[line_num - 1].strip()
+                if line.startswith("#"):
+                    continue
+                self._add_finding(
+                    filepath, line_num, "ERROR", _SQL_INJECTION_MESSAGE
+                )
+
+        for i, line in enumerate(source.splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            if ".sudo()" in stripped:
+                self._add_finding(filepath, i, "WARNING", _SUDO_MESSAGE)
 
     def _check_xml_file(self, filepath):
         """Check an XML file for anti-patterns."""
