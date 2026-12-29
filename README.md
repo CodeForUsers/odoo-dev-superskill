@@ -7,6 +7,9 @@
 Scaffold, check, audit, test, and migrate OCA-compliant Odoo modules from one skill and one CLI.
 
 [![CI](https://github.com/CodeForUsers/odoo-dev-superskill/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeForUsers/odoo-dev-superskill/actions/workflows/ci.yml)
+
+![Status: Beta](https://img.shields.io/badge/status-beta-yellow)
+
 ![Odoo](https://img.shields.io/badge/Odoo-16.0%20%7C%2017.0%20%7C%2018.0%20%7C%2019.0%20%7C%2020.0-714B67?style=for-the-badge&logo=odoo&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)
 [![skills.sh](https://skills.sh/b/CodeForUsers/odoo-dev-superskill)](https://skills.sh/CodeForUsers/odoo-dev-superskill)
