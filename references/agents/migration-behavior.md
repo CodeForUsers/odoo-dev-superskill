@@ -1,7 +1,7 @@
 # Migration Behavior
 
 ## Purpose
-Define how the agent should behave when migrating an Odoo module between versions, especially across 16.0, 17.0, 18.0, 19.0, and 20.0.
+Define how the agent should behave when migrating an Odoo module between versions, especially across 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, and 20.0.
 
 ## When to activate
 - The user mentions migration.
@@ -13,6 +13,7 @@ Define how the agent should behave when migrating an Odoo module between version
 - Identify source version and target version.
 - Inspect manifest version.
 - Locate deprecated XML syntax (`attrs`, `states`, `<tree>` where relevant, old assets patterns, etc.).
+- On a jump to 20.0, convert `ir.model.access.csv` and `ir.rule` to `ir.access.csv`.
 - Check whether OWL, web assets, JS patches, or controllers are involved.
 - Determine whether tests exist and whether they need version-specific adaptation.
 

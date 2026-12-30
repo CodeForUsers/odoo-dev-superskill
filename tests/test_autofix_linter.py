@@ -159,6 +159,34 @@ class TestAutofixLinter(unittest.TestCase):
             self.assertIn("<list", after)
             self.assertNotIn("<tree", after)
 
+    def test_odoo_20_missing_access_is_written_to_ir_access_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(SCAFFOLD),
+                    "--name", "demo_skill",
+                    "--title", "Demo Skill",
+                    "--version", "20.0",
+                    "--models", "demo.skill.record",
+                    "--output", tmp,
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            module = Path(tmp) / "demo_skill"
+            csv_path = module / "security" / "ir.access.csv"
+            csv_path.write_text("id,name,model_id,group_id/id,operation,domain\n")
+            result = run_autofix(module)
+            combined = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, combined)
+            csv_text = csv_path.read_text()
+            self.assertIn("demo.skill.record", csv_text)
+            self.assertIn("base.group_user", csv_text)
+            self.assertFalse((module / "security" / "ir.model.access.csv").exists())
+            self.assertIn("id,name,model_id,group_id/id,operation,domain", csv_text)
+
     def test_cli_fix_exits_1_when_checker_stdout_is_not_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             module = scaffold_18(tmp)

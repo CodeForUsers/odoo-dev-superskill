@@ -185,6 +185,24 @@ class TestGenerateTests(unittest.TestCase):
 
             bases, methods = generated_test_methods(test_file)
             self.assertIn("TransactionCase", bases)
+
+    def test_odoo_20_generates_base_common(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = write_module(tmp)
+            (module / "__manifest__.py").write_text(
+                "{'name': 'Demo Skill', 'version': '20.0.1.0.0', 'depends': ['base']}\n"
+            )
+            result = run_script(str(module))
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, output)
+            test_file = module / "tests" / "test_demo_skill_record.py"
+            bases, methods = generated_test_methods(test_file)
+            self.assertIn("BaseCommon", bases)
+            self.assertIn(
+                "odoo.addons.base.tests.common",
+                test_file.read_text(encoding="utf-8"),
+            )
+            self.assertGreaterEqual(len(methods), 3, methods)
             self.assertGreaterEqual(len(methods), 3, methods)
             joined = " ".join(methods)
             self.assertRegex(joined, CREATE_RE)

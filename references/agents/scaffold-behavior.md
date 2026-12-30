@@ -21,10 +21,10 @@ Define how the agent should behave when creating a new Odoo module or scaffoldin
 2. Define module scope: models, views, security, data, demo, tests.
 3. Generate minimal but complete structure.
 4. Create a valid `__manifest__.py` aligned with the target version.
-5. Add security files early: `ir.model.access.csv`, optional record rules if needed.
+5. Add security files early: `ir.model.access.csv` plus record rules on 14.0-19.0, or `ir.access.csv` on 20.0.
 6. Create models before views.
 7. Create base menu/actions only if the feature needs UI exposure.
-8. Add tests from the beginning, not as an afterthought.
+8. Add tests from the beginning, not as an afterthought. On 20.0 the scaffold writes `BaseCommon` tests.
 9. Ensure naming consistency across Python classes, XML ids, model names, menu ids and access records.
 
 ## Rules

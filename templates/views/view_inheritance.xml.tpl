@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- View Inheritance Template — Odoo 16.0-20.0 -->
-<!-- Odoo 16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
+<!-- View Inheritance Template — Odoo 14.0-20.0 -->
+<!-- Odoo 14.0-16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
 <!-- Odoo 17.0-20.0: conditional visibility uses invisible="..." Python expressions. -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
@@ -39,9 +39,9 @@
             </xpath>
 
             <!-- 4. Add a Button to the Header -->
-            <!-- Odoo 16.0: attrs. Odoo 17.0-20.0: invisible="..." -->
+            <!-- Odoo 14.0-16.0: attrs. Odoo 17.0-20.0: invisible="..." -->
             <xpath expr="//header" position="inside">
-                <!-- Odoo 16.0 -->
+                <!-- Odoo 14.0-16.0 -->
                 <button name="action_{{ custom_action }}" type="object" 
                         string="{{ Action Name }}" class="btn-primary" 
                         attrs="{'invisible': [('state', '!=', 'draft')]}"/>
@@ -53,9 +53,9 @@
             </xpath>
 
             <!-- 5. Modify an existing field's attributes (e.g., make it readonly) -->
-            <!-- Odoo 16.0: set attrs. Odoo 17.0-20.0: set invisible/readonly Python expressions. -->
+            <!-- Odoo 14.0-16.0: set attrs. Odoo 17.0-20.0: set invisible/readonly Python expressions. -->
             <xpath expr="//field[@name='{{ existing_field_3 }}']" position="attributes">
-                <!-- Odoo 16.0 -->
+                <!-- Odoo 14.0-16.0 -->
                 <attribute name="attrs">{'readonly': [('state', '!=', 'draft')]}</attribute>
                 <!-- Odoo 17.0-20.0:
                 <attribute name="readonly">state != 'draft'</attribute>
@@ -73,7 +73,7 @@
         <field name="inherit_id" ref="{{ target_module }}.{{ original_list_view_id }}"/>
         <field name="arch" type="xml">
             <!-- Add a column at the end of the list -->
-            <!-- Odoo 18.0-20.0 use <list>; Odoo 16.0-17.0 use <tree> -->
+            <!-- Odoo 18.0-20.0 use <list>; Odoo 14.0-17.0 use <tree> -->
             <xpath expr="//list | //tree" position="inside">
                 <field name="{{ new_list_field }}" optional="show"/>
             </xpath>

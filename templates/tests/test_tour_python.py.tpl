@@ -1,4 +1,4 @@
-# Odoo UI Tour Test Runner (Python) — Odoo 16.0-20.0
+# Odoo UI Tour Test Runner (Python) — Odoo 14.0-20.0
 # Replace all {{ placeholders }} with actual values.
 #
 # USAGE:

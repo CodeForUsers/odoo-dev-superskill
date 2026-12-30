@@ -4,7 +4,7 @@ Each subcommand forwards to the matching script under ``data_root()/scripts``
 and keeps that script's exit code. ``check`` runs the four validators.
 ``audit`` runs acls, rules, controllers, and anti-patterns.
 ``test`` runs the module tests through odoo-bin.
-``generate-tests`` writes missing TransactionCase files for module models.
+``generate-tests`` writes missing test files for module models.
 ``i18n-check`` validates PO and POT files in a module.
 ``skill install`` copies the skill files into an agent skills directory.
 """
@@ -21,7 +21,7 @@ from pathlib import Path
 
 from odoo_superskill.paths import data_root
 
-ODOO_VERSIONS = ("16.0", "17.0", "18.0", "19.0", "20.0")
+ODOO_VERSIONS = ("14.0", "15.0", "16.0", "17.0", "18.0", "19.0", "20.0")
 XML_VERSIONS = ("17.0", "18.0", "19.0", "20.0")
 DEFAULT_SKILL_DEST = Path(".agents") / "skills" / "odoo-dev-superskill"
 SKILL_INSTALL_NAMES = (
@@ -387,7 +387,7 @@ def _add_json(parser: argparse.ArgumentParser) -> None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="odoo-superskill",
-        description="Local CLI for creating, checking, and migrating Odoo modules (16.0-20.0).",
+        description="Local CLI for creating, checking, and migrating Odoo modules (14.0-20.0).",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -410,7 +410,10 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_json(manifest)
     manifest.set_defaults(handler=_cmd_manifest)
 
-    acls = subparsers.add_parser("acls", help="Check ir.model.access.csv coverage")
+    acls = subparsers.add_parser(
+        "acls",
+        help="Check ir.model.access.csv (14.0-19.0) or ir.access.csv (20.0) coverage",
+    )
     _add_optional_path(acls, "Path to the Odoo module (default: current directory)")
     _add_json(acls)
     acls.set_defaults(handler=_cmd_acls)

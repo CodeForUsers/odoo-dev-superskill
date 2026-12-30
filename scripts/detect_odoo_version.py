@@ -2,10 +2,14 @@
 """Detect the Odoo version from a module's manifest or environment.
 
 This script searches for version clues in the following order:
-1. __manifest__.py — extracts the MAJOR.MINOR prefix from the 'version' key.
-2. requirements.txt — looks for 'odoo>=XX' or similar patterns.
-3. odoo-bin --version — attempts to run the Odoo binary.
-4. If nothing is found, prints a clear message asking the user to specify.
+1. Git branch, when it is named after an Odoo series (`19.0` or `19.0-topic`).
+2. __manifest__.py — extracts the MAJOR.MINOR prefix from the 'version' key.
+3. requirements.txt — looks for 'odoo>=XX' or similar patterns.
+4. odoo-bin --version — attempts to run the Odoo binary.
+5. If nothing is found, prints a clear message asking the user to specify.
+
+If the git branch and the manifest disagree, the branch wins. During a
+migration the manifest often keeps the previous series until it is bumped.
 
 Usage:
     python detect_odoo_version.py [path_to_module_or_project] [--json]
@@ -27,7 +31,46 @@ import subprocess
 import sys
 
 # Supported Odoo versions
-SUPPORTED_VERSIONS = {"16.0", "17.0", "18.0", "19.0", "20.0"}
+SUPPORTED_VERSIONS = {"14.0", "15.0", "16.0", "17.0", "18.0", "19.0", "20.0"}
+VERSION_BRANCH_RE = re.compile(r"^(\d+\.\d+)(?:$|-)")
+
+
+def detect_from_git_branch(path):
+    """Detect Odoo version from the git branch name.
+
+    OCA names addon branches after the series (`20.0` or `20.0-topic`).
+    A non-version branch such as `main` is ignored so the manifest can be used.
+
+    Args:
+        path: Path to the module or project directory.
+
+    Returns:
+        str or None: Detected version (e.g. '19.0') or None.
+    """
+    current = os.path.abspath(path)
+    while True:
+        git_marker = os.path.join(current, ".git")
+        if os.path.exists(git_marker):
+            try:
+                result = subprocess.run(
+                    ["git", "-C", current, "symbolic-ref", "--short", "HEAD"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+            except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+                return None
+            branch = (result.stdout or "").strip()
+            match = VERSION_BRANCH_RE.match(branch)
+            if match:
+                detected = match.group(1)
+                if detected in SUPPORTED_VERSIONS:
+                    return detected
+            return None
+        parent = os.path.dirname(current)
+        if parent == current:
+            return None
+        current = parent
 
 
 def detect_from_manifest(module_path):
@@ -177,6 +220,11 @@ def detect_odoo_version(path=None):
         print(f"Error: '{path}' is not a valid directory.", file=sys.stderr)
         return None
 
+    # Strategy 0: Git branch named after the series wins over a stale manifest.
+    version = detect_from_git_branch(path)
+    if version:
+        return version
+
     # Strategy 1: Check __manifest__.py in the given path
     version = detect_from_manifest(path)
     if version:
@@ -211,7 +259,10 @@ def detect_odoo_version(path=None):
 def main():
     """Main entry point."""
     parser = argparse.ArgumentParser(
-        description="Detect the Odoo version from a module's manifest or environment.",
+        description=(
+            "Detect the Odoo version from the git branch, a module's manifest, "
+            "or the environment."
+        ),
     )
     parser.add_argument(
         "path",
@@ -235,14 +286,17 @@ def main():
     if version:
         print(f"Detected Odoo version: {version}")
         # Also print version-specific guidance
-        if version in ("16.0", "17.0"):
+        if version in ("14.0", "15.0", "16.0", "17.0"):
             print(f"  -> Use <tree> for list views (Odoo {version})")
         elif version in ("18.0", "19.0", "20.0"):
             print(f"  -> Use <list> for list views (Odoo {version})")
         sys.exit(0)
     else:
         print("Could not detect Odoo version automatically.")
-        print("Please specify the target version (16.0 / 17.0 / 18.0 / 19.0 / 20.0).")
+        print(
+            "Please specify the target version "
+            "(14.0 / 15.0 / 16.0 / 17.0 / 18.0 / 19.0 / 20.0)."
+        )
         sys.exit(1)
 
 

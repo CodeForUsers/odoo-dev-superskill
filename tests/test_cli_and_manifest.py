@@ -61,7 +61,7 @@ class TestCliAndManifest(unittest.TestCase):
         self.assertEqual(
             manifest["cli"]["install"],
             [
-                "pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl",
+                "pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.5/odoo_superskill-1.4.5-py3-none-any.whl",
                 "pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git",
                 "pipx install .",
                 "pip install -e .",
@@ -75,7 +75,7 @@ class TestCliAndManifest(unittest.TestCase):
     def test_skill_md_documents_github_cli_install(self):
         skill = (ROOT / "SKILL.md").read_text()
         self.assertIn(
-            "https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl",
+            "https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.5/odoo_superskill-1.4.5-py3-none-any.whl",
             skill,
         )
         self.assertIn(

@@ -1,4 +1,4 @@
-# Customer Portal Controller Template — Odoo 16.0-20.0
+# Customer Portal Controller Template — Odoo 14.0-20.0
 # Replace all {{ placeholders }} with actual values.
 #
 # USAGE:

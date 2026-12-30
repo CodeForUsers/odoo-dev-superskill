@@ -1,4 +1,4 @@
-# HTTP Controller Template — Odoo 16.0-20.0 (OCA Standard)
+# HTTP Controller Template — Odoo 14.0-20.0 (OCA Standard)
 # Replace all {{ placeholders }} with actual values.
 #
 # USAGE:

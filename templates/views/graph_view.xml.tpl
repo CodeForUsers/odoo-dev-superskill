@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Graph View Template — Odoo 16.0-20.0 -->
+<!-- Graph View Template — Odoo 14.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   KEY GRAPH CONCEPTS:

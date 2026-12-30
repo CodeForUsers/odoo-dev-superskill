@@ -1,4 +1,4 @@
-# Backend Development Rules & Guidelines (Odoo v16.0 - v20.0)
+# Backend Development Rules & Guidelines (Odoo v14.0 - v20.0)
 
 This guide consolidates all Python conventions, database performance patterns, and security guidelines for Odoo module development.
 
@@ -33,7 +33,7 @@ class SaleOrderLine(models.Model):
     state = fields.Selection(related="order_id.state", string="Order Status", store=True)
 
     # --- 4. Constraints and Indexes ---
-    # Odoo 16.0-18.0: _sql_constraints is still applied.
+    # Odoo 14.0-18.0: _sql_constraints is still applied.
     _sql_constraints = [
         ("positive_quantity", "CHECK(quantity > 0)", "Quantity must be positive."),
     ]
@@ -69,7 +69,7 @@ class SaleOrderLine(models.Model):
     def _check_quantity(self):
         for line in self:
             if line.quantity <= 0:
-                raise ValidationError(self.env._("Quantity must be positive."))
+                raise ValidationError(_("Quantity must be positive."))  # 20.0: self.env._(...)
 
     # --- 9. CRUD overrides ---
     @api.model_create_multi
@@ -93,13 +93,19 @@ class SaleOrderLine(models.Model):
         return {}
 ```
 
+### Record order and x2many commands
+* End `_order` on a unique field, usually `id`: `sequence, id`.
+* On Odoo 14.0, write x2many values with tuples such as `(0, 0, vals)`. `Command` is absent.
+* From Odoo 15.0, write x2many values with `Command` helpers (`Command.create`, `Command.link`, `Command.set`) instead of `(0, 0, vals)` tuples.
+* A method that changes a state sets a named state (`action_confirm`). Do not flip the current value.
+
 ### Domain Construction (`odoo.fields.Domain`)
 In Odoo 19.0 and 20.0, combine domains using `odoo.fields.Domain`.
-In Odoo 16.0-18.0, list domains and `odoo.osv.expression.AND/OR` remain valid.
+In Odoo 14.0-18.0, list domains and `odoo.osv.expression.AND/OR` remain valid.
 * **Odoo 19.0-20.0**: use operators `&`, `|`, `~` for inline domain logic.
 * **Odoo 19.0-20.0**: use `Domain.AND` and `Domain.OR` when combining lists of existing domains.
-* **Odoo 19.0-20.0**: prefer `odoo.fields.Domain` over hand-crafted `'&'` or `'|'` prefix lists in Python. Prefix lists remain valid in raw XML and in Odoo 16.0-18.0.
-* **Odoo 19.0-20.0**: `expression.AND` / `expression.OR` are deprecated; use `Domain.AND` / `Domain.OR`. In Odoo 16.0-18.0, `odoo.osv.expression.AND/OR` remain valid.
+* **Odoo 19.0-20.0**: prefer `odoo.fields.Domain` over hand-crafted `'&'` or `'|'` prefix lists in Python. Prefix lists remain valid in raw XML and in Odoo 14.0-18.0.
+* **Odoo 19.0-20.0**: `expression.AND` / `expression.OR` are deprecated; use `Domain.AND` / `Domain.OR`. In Odoo 14.0-18.0, `odoo.osv.expression.AND/OR` remain valid.
 
 ```python
 from odoo.fields import Domain
@@ -108,10 +114,11 @@ from odoo.fields import Domain
 domain = Domain([("state", "=", "sale")]) & Domain([("partner_id", "=", partner.id)])
 ```
 
-### Translations & User-Facing Strings (`self.env._`)
+### Translations & User-Facing Strings
 Translate only **static literals**, passing dynamic variables as arguments:
-* Current API in model code: `self.env._(...)`.
-* Pass keyword arguments for named formatting: `self.env._("%(count)s records", count=len(records))`.
+* Through 19.0, import `_` from `odoo` and call `_("...")`.
+* On 20.0, model code uses `self.env._(...)`.
+* Pass keyword arguments for named formatting: `_("%(count)s records", count=len(records))` through 19.0, and `self.env._("%(count)s records", count=len(records))` on 20.0.
 * **Never** format inside `_()` (e.g. `_("Text %s" % val)` or `_(f"Text {val}")`).
 * **Never** call `_()` at class or module level; use `odoo.tools.translate.LazyTranslate` (`_lt`) if a module-level constant is required.
 
@@ -147,7 +154,7 @@ except ValidationError:
     raise  # Re-raise validation errors
 except Exception as e:
     _logger.exception("Error processing record %s", self.id)
-    raise UserError(self.env._("An error occurred. Please contact support.")) from e
+    raise UserError(_("An error occurred. Please contact support.")) from e  # 20.0: self.env._(...)
 ```
 
 ### Import Ordering (PEP 8 + OCA)
@@ -172,12 +179,15 @@ except Exception as e:
 # ❌ VULNERABLE (SQL Injection)
 self.env.cr.execute(f"SELECT id FROM res_partner WHERE name = '{req_name}'")
 
-# ✅ SAFE (Psycopg2 parameterized) - Odoo 16.0
+# ✅ SAFE (Psycopg2 parameterized) - Odoo 14.0-16.0
 self.env.cr.execute("SELECT id FROM res_partner WHERE name = %s", [req_name])
 
 # ✅ SAFE (SQL wrapper) - Odoo 17.0+
 from odoo.tools import SQL
 self.env.cr.execute(SQL("SELECT id FROM res_partner WHERE name = %s", req_name))
+
+# ✅ SAFE (execute_query) - Odoo 18.0+
+self.env.execute_query(SQL("SELECT id FROM res_partner WHERE name = %s", req_name))
 ```
 
 ### Cache Invalidation
@@ -189,9 +199,9 @@ self.env.cr.execute("UPDATE sale_order SET state = 'done' WHERE id = %s", [order
 
 # Invalidate cache
 if hasattr(self.env, 'invalidate_all'):
-    self.env.invalidate_all()  # Odoo 17.0+
+    self.env.invalidate_all()  # Odoo 16.0+
 else:
-    self.env.cache.invalidate()  # Odoo 16.0
+    self.env.cache.invalidate()  # Odoo 14.0-15.0; also recordset.invalidate_cache()
 ```
 
 ### Row-Level Security in Raw SQL
@@ -223,9 +233,18 @@ Never call `cr.commit()` in business code. The framework manages transactions au
 ## 3. Security Guidelines
 
 ### Access Control Lists (ACLs)
-Every model **must** have security records defined in `security/ir.model.access.csv`.
+Every model **must** have security records.
+
+**Odoo 14.0-19.0:** `security/ir.model.access.csv`
 * Format: `id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink`
 * Naming: `access_model_name_group,model_name,model_model_name,module.group_id,1,1,1,0`
+
+**Odoo 20.0:** `security/ir.access.csv`
+* Format: `id,name,model_id,group_id/id,operation,domain`
+* `model_id` is the technical model name (`sale.order`), not `model_sale_order`.
+* `operation` is a subset of `crud` (`r`, `cru`, `crud`).
+* A row with a group is a permission. A row with an empty group is a restriction and never grants access.
+* Example permission: `access_model_name_user,model.name.user,model.name,module.group_user,cru,`
 
 ### Security Groups Hierarchy
 Define categories and groups inside `security/security.xml`. Ensure implied groups are correctly inherited:
@@ -241,8 +260,16 @@ Define categories and groups inside `security/security.xml`. Ensure implied grou
 </record>
 ```
 
-### Record Rules (`ir.rule`)
-Write multi-company rules or per-user access limits:
+### Record Rules (`ir.rule` through 19.0, `ir.access` on 20.0)
+Write multi-company rules or per-user access limits.
+
+On Odoo 20.0 the same restriction is a row in `ir.access.csv` with an empty group:
+
+```csv
+model_name_company_rule,Model Name multi-company,model.name,,crud,"[('company_id', 'in', company_ids)]"
+```
+
+On Odoo 14.0-19.0 keep the XML form:
 
 ```xml
 <record id="rule_my_model_company" model="ir.rule">
@@ -253,7 +280,8 @@ Write multi-company rules or per-user access limits:
 ```
 
 ### HTTP Controllers Security
-* Define appropriate authentication: `auth="user"`, `auth="public"`, or `auth="none"`.
+* Define appropriate authentication: `auth="user"`, `auth="public"`, or `auth="none"`. From 18.0, `auth="bearer"` is also valid; on 20.0 it requires `bearer_scope`.
+* Route `type` is `http` or `json` through 18.0. From 19.0 use `jsonrpc` or `json2`; `json` is a deprecated alias of `jsonrpc`.
 * **auth="none"** endpoints must manually verify signatures or secure webhook tokens.
 * Never use `.sudo()` without data validation and token check.
 * Webhooks requiring no login should disable CSRF (`csrf=False`) only after manual signature check.
@@ -267,14 +295,14 @@ Write multi-company rules or per-user access limits:
 ---
 
 ## 4. Security & Performance Checklist (Up to Odoo 20.0)
-- [ ] Every model has an ACL rule in `security/ir.model.access.csv`.
-- [ ] Multi-company models have a corresponding company `ir.rule` record rule.
-- [ ] Raw SQL queries do not contain f-string or string concatenations; use `SQL(...)` parameterization.
-- [ ] Cache invalidation is triggered after raw UPDATE/DELETE SQL calls (`env.invalidate_all()`).
+- [ ] Every model has an ACL permission in `security/ir.model.access.csv` (14.0-19.0) or `security/ir.access.csv` (20.0).
+- [ ] Multi-company models have a company `ir.rule` (14.0-19.0) or a company restriction row in `ir.access.csv` (20.0).
+- [ ] Raw SQL queries do not contain f-string or string concatenations. Use parameterized `cr.execute` on 14.0-16.0 and `SQL(...)` from 17.0.
+- [ ] Cache invalidation is triggered after raw UPDATE/DELETE SQL calls (`env.cache.invalidate()` on 14.0-15.0, `env.invalidate_all()` from 16.0).
 - [ ] `cr.commit()` is not used inside ordinary actions or buttons.
 - [ ] `sudo()` calls are scoped to the minimum necessary and documented with a comment.
-- [ ] User-facing strings use `self.env._(...)` with static literals and keyword parameters.
+- [ ] User-facing strings use `_()` through 19.0 and `self.env._(...)` on 20.0, with static literals and keyword parameters.
 - [ ] Comments, docstrings, and strings use plain ASCII punctuation (no em dashes or curly quotes).
 - [ ] Files are opened with `odoo.tools.file_open` rather than standard `open()`.
-- [ ] In Odoo 19.0-20.0, domains are combined using `odoo.fields.Domain` (&, |, ~, Domain.AND/OR). In Odoo 16.0-18.0, list domains and `odoo.osv.expression.AND/OR` remain valid.
+- [ ] In Odoo 19.0-20.0, domains are combined using `odoo.fields.Domain` (&, |, ~, Domain.AND/OR). In Odoo 14.0-18.0, list domains and `odoo.osv.expression.AND/OR` remain valid.
 - [ ] `auth="none"` endpoints verify signatures manually.

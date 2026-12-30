@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Initial Data Template — Odoo 16.0-20.0 -->
-<!-- Odoo 16.0/17.0: binding_view_types uses "tree". -->
+<!-- Initial Data Template — Odoo 14.0-20.0 -->
+<!-- Odoo 14.0-17.0: binding_view_types uses "tree". -->
 <!-- Odoo 18.0-20.0: binding_view_types uses "list". -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
@@ -56,7 +56,7 @@
         </record>
 
         <!-- ── Server action ─────────────────────────────────────────────── -->
-        <!-- Odoo 16.0/17.0: binding_view_types uses "tree". -->
+        <!-- Odoo 14.0-17.0: binding_view_types uses "tree". -->
         <!-- Odoo 18.0-20.0: binding_view_types uses "list". -->
         <!--
         <record id="{{ module_name }}.action_server_{{ action_name }}" model="ir.actions.server">

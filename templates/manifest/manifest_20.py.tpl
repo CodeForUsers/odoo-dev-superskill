@@ -18,7 +18,7 @@
         # "account",
     ],
     "data": [
-        "security/ir.model.access.csv",
+        "security/ir.access.csv",
         # "security/security.xml",
         # "views/model_views.xml",  # Use <list> (NOT <tree>)
         # "data/data.xml",
@@ -41,6 +41,7 @@
     "development_status": "Alpha",
     # Odoo 20.0 specific:
     # - Views: <list> is mandatory (<tree> is obsolete)
+    # - Access: security/ir.access.csv replaces ir.model.access.csv and ir.rule
     # - Record attributes: 'id' must precede 'model' in <record>
     # - Domain combining: use odoo.fields.Domain (&, |, ~, Domain.AND, Domain.OR)
     # - Translations: use self.env._(...) with static literals and keyword args

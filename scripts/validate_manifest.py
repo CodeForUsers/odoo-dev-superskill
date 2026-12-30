@@ -174,26 +174,29 @@ class ManifestValidator:
                         f"Data file not found: '{filepath}' (referenced in '{key}')"
                     )
 
+    def _series(self):
+        version = str(self.manifest.get("version", ""))
+        return version[:4] if len(version) >= 4 else ""
+
     def _check_security_file(self):
         """Check that security ACL file exists."""
-        acl_path = os.path.join(
-            self.module_path, "security", "ir.model.access.csv"
-        )
+        if self._series() == "20.0":
+            csv_name = "ir.access.csv"
+        else:
+            csv_name = "ir.model.access.csv"
+        acl_path = os.path.join(self.module_path, "security", csv_name)
         data_files = self.manifest.get("data", [])
 
-        # Check if ACL is referenced in data
-        acl_referenced = any(
-            "ir.model.access.csv" in f for f in data_files
-        )
+        acl_referenced = any(csv_name in f for f in data_files)
 
         if not acl_referenced:
             self.warnings.append(
-                "No 'ir.model.access.csv' found in 'data' list. "
+                f"No '{csv_name}' found in 'data' list. "
                 "Every module with models should define ACLs."
             )
         elif not os.path.isfile(acl_path):
             self.errors.append(
-                "'security/ir.model.access.csv' is referenced but does not exist."
+                f"'security/{csv_name}' is referenced but does not exist."
             )
 
     def _check_depends(self):

@@ -1,7 +1,7 @@
 # Maturity Levels — Odoo OCA Development
 
 Maturity levels for Odoo modules according to OCA standards.
-These levels are **identical for all 5 versions** (16.0-20.0).
+These levels are **identical for all 7 versions** (14.0-20.0).
 
 ---
 
@@ -24,7 +24,7 @@ Minimum requirements to declare a module as Alpha:
 
 - [x] The module installs without errors.
 - [x] The manifest (`__manifest__.py`) contains all mandatory fields.
-- [x] Models have basic ACLs (`ir.model.access.csv`).
+- [x] Models have basic access rows (`ir.model.access.csv` on 14.0-19.0, `ir.access.csv` on 20.0).
 - [ ] No tests required.
 - [ ] No comprehensive documentation required.
 

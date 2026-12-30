@@ -1,7 +1,7 @@
 {
   "name": "odoo-dev-superskill",
-  "version": "1.4.0",
-  "description": "Odoo skill and CLI for AI agents: scaffold, check, audit, test, and migrate modules from 16.0 to 20.0",
+  "version": "1.4.5",
+  "description": "Odoo skill and CLI for AI agents: scaffold, check, audit, test, and migrate modules from 14.0 to 20.0",
   "main": "bin/install.js",
   "bin": {
     "odoo-dev-superskill": "bin/install.js"

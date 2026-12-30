@@ -38,6 +38,8 @@ Define how the agent should behave when a task involves tests, validation strate
 - Huge monolithic tests that validate too many concerns at once.
 - UI-fragile tests when backend assertions are enough.
 
+On 20.0, start new business tests from `BaseCommon`. Call `invalidate_all()` before acting as a restricted user. Freeze clocks with `mock_datetime_and_now` when the assertion depends on `create_date` or `cr.now()`.
+
 ## Related references
 - `references/testing.md`
 - `references/migrations-and-versions.md`

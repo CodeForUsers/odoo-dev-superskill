@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Advanced Form View (Mega Form) Template — Odoo 16.0-20.0 -->
-<!-- Odoo 16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
+<!-- Advanced Form View (Mega Form) Template — Odoo 14.0-20.0 -->
+<!-- Odoo 14.0-16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
 <!-- Odoo 17.0-20.0: conditional visibility uses invisible="..." Python expressions. -->
-<!-- Odoo 16.0-17.0: One2many inline lists use <tree> and mode="tree,kanban". -->
+<!-- Odoo 14.0-17.0: One2many inline lists use <tree> and mode="tree,kanban". -->
 <!-- Odoo 18.0-20.0: One2many inline lists use <list> and mode="list,kanban". -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
@@ -26,7 +26,7 @@
                 
                 <!-- 1. HEADER: Actions and State -->
                 <header>
-                    <!-- Odoo 16.0 -->
+                    <!-- Odoo 14.0-16.0 -->
                     <button name="action_confirm" type="object" string="Confirm" class="btn-primary" attrs="{'invisible': [('state', '!=', 'draft')]}"/>
                     <button name="action_cancel" type="object" string="Cancel" attrs="{'invisible': [('state', 'in', ['done', 'cancel'])]}"/>
                     <!-- Odoo 17.0-20.0:
@@ -74,7 +74,7 @@
                     <notebook>
                         <!-- Tab 1: Inline One2many List -->
                         <page string="Lines" name="page_lines">
-                            <!-- Odoo 16.0-17.0: child view uses <tree> and mode="tree,kanban" -->
+                            <!-- Odoo 14.0-17.0: child view uses <tree> and mode="tree,kanban" -->
                             <field name="line_ids" mode="tree,kanban">
                                 <tree string="Lines" editable="bottom">
                                     <field name="sequence" widget="handle"/>

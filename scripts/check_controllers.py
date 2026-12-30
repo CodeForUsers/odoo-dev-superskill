@@ -22,7 +22,7 @@ import sys
 
 SKIP_DIR_NAMES = {"tests", "__pycache__"}
 PUBLIC_AUTH = {"public", "none"}
-JSON_TYPES = {"json", "jsonrpc"}
+JSON_TYPES = {"json", "jsonrpc", "json2"}
 SAFE_PUBLIC_PREFIXES = ("/web", "/my")
 
 
@@ -32,6 +32,25 @@ class ControllerChecker:
     def __init__(self, module_path):
         self.module_path = os.path.abspath(module_path)
         self.findings = []
+        self.series = self._detect_series()
+
+    def _detect_series(self):
+        """Return the MAJOR.MINOR prefix from the module manifest, if any."""
+        manifest_path = os.path.join(self.module_path, "__manifest__.py")
+        if not os.path.isfile(manifest_path):
+            return None
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as handle:
+                manifest = ast.literal_eval(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            return None
+        if not isinstance(manifest, dict):
+            return None
+        version = str(manifest.get("version", ""))
+        parts = version.split(".")
+        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+            return f"{parts[0]}.{parts[1]}"
+        return None
 
     def check(self):
         """Scan module Python files for insecure controller routes.
@@ -107,6 +126,38 @@ class ControllerChecker:
             self._add_finding(
                 "ERROR",
                 f"Route '{route_label}' is missing auth ({rel_path}).",
+                file=rel_path,
+                route=display_route,
+            )
+
+        if (
+            type_value == "json"
+            and self.series
+            and self.series >= "19.0"
+        ):
+            route_label = display_route or "<unknown>"
+            self._add_finding(
+                "WARNING",
+                (
+                    f"Route '{route_label}' uses type='json', a deprecated "
+                    f"alias of type='jsonrpc' since 19.0 ({rel_path})."
+                ),
+                file=rel_path,
+                route=display_route,
+            )
+
+        if (
+            auth_value == "bearer"
+            and self.series == "20.0"
+            and "bearer_scope" not in keywords
+        ):
+            route_label = display_route or "<unknown>"
+            self._add_finding(
+                "ERROR",
+                (
+                    f"Route '{route_label}' uses auth='bearer' without "
+                    f"bearer_scope ({rel_path})."
+                ),
                 file=rel_path,
                 route=display_route,
             )

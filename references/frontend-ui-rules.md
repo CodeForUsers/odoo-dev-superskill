@@ -1,18 +1,20 @@
-# Frontend & UI Development Rules (Odoo v16.0 - v20.0)
+# Frontend & UI Development Rules (Odoo v14.0 - v20.0)
 
-This guide consolidates all XML view conventions, OWL 2 component guidelines, web asset rules, and Point of Sale (POS) architecture guidelines.
+This guide consolidates all XML view conventions, Owl component guidelines, web asset rules, and Point of Sale (POS) architecture guidelines.
+
+Odoo 14.0 declares QWeb XML with the manifest `qweb` key. Odoo 15.0 uses the `assets` key. Owl 2 applies to Odoo 16.0-19.0. Odoo 20.0 ships Owl 3 and keeps an Owl 2 compatibility layer. New 20.0 components should use Owl 3 APIs. The Owl component templates in this repository target 16.0-20.0.
 
 ---
 
 ## 1. XML Views & Architecture
 
 ### Conditional view tags: `<tree>` vs `<list>`
-* **Odoo 16.0 & 17.0**: Use `<tree>` tags.
+* **Odoo 14.0, 15.0, 16.0 & 17.0**: Use `<tree>` tags.
 * **Odoo 18.0, 19.0 & 20.0**: Use `<list>` tags. `<tree>` is obsolete and triggers syntax errors.
 * **ID Naming**: Use `_list` suffix in views for 18.0+ (e.g. `view_sale_order_list`).
 
 ```xml
-<!-- Odoo 16.0 / 17.0 View -->
+<!-- Odoo 14.0 / 15.0 / 16.0 / 17.0 View -->
 <record id="view_partner_tree" model="ir.ui.view">
     <field name="name">res.partner.tree</field>
     <field name="model">res.partner</field>
@@ -43,7 +45,7 @@ This guide consolidates all XML view conventions, OWL 2 component guidelines, we
 * **View Inheritance**: Re-use the original XML id for inheriting views and append `.inherit.<details>` to the view name.
 * **Anchor View Inheritance on Names, Not Position**: Anchor xpaths on identifying attributes like `field[@name='...']`, never on brittle document positions like `//group[2]/field[3]`.
 
-### Manual View Migration checklist (16/17 -> 18/19/20)
+### Manual View Migration checklist (14/15/16/17 -> 18/19/20)
 1. Replace `<tree` with `<list` and `</tree>` with `</list>` in all files.
 2. Keep attributes (`editable`, `create`, `delete`, `default_order`, `multi_edit`, `decoration-*`) inside the root tag.
 3. Update window actions: `<field name="view_mode">list,form</field>` (replaces `tree,form`).
@@ -62,7 +64,7 @@ Follow the Technical pattern: `<module_name>.<type>_<model_with_underscores>_<va
 * Security group: `my_module.group_sale_manager`
 
 ### The `attrs` and `invisible` syntax
-* **Odoo 16.0**: use `attrs="{'invisible': [('state', '=', 'draft')]}"` and `states="draft,confirmed"`.
+* **Odoo 14.0-16.0**: use `attrs="{'invisible': [('state', '=', 'draft')]}"` and `states="draft,confirmed"`.
 * **Odoo 17.0-20.0**: use Python expressions, for example `invisible="state != 'draft'"`.
 ```xml
 <!-- ✅ Correct (Odoo 17.0 - 20.0) -->
@@ -72,7 +74,7 @@ Follow the Technical pattern: `<module_name>.<type>_<model_with_underscores>_<va
 
 ---
 
-## 2. OWL 2 Component Development & Web Rules
+## 2. Owl Component Development & Web Rules
 
 ### Organize by Feature, Not by Type (Odoo 20 Standard)
 Do not split web assets into generic `components/`, `services/`, and `styles/` folders. Instead, organize by feature:
@@ -141,6 +143,19 @@ import { registry } from "@web/core/registry";
 // Register as a backend client action
 registry.category("actions").add("my_module.dashboard", MyComponent);
 ```
+
+### Odoo 20.0: Owl 3, icons, and widgets
+Odoo 20.0 vendors Owl 3 in `addons/web/static/lib/owl/owl.js` and keeps Owl 2 compatibility code in `addons/web/static/src/owl2/`.
+
+* Do not write new 20.0 components around `useState`, `useRef`, or static `props`. Those Owl 2 APIs fail on Owl 3.
+* Prefer `signal`, `computed`, `proxy`, `useEffect(fn)`, `useOnChange`, `onMounted`, and `onPatched` for new code.
+* Icons are Material Symbols. Prefer `<i class="oi" data-icon="open_in_new" role="img" aria-hidden="true"/>` over `class="fa-..."`.
+* Give every icon `role="img"` and either `aria-hidden="true"` when it is decorative, or an `aria-label` when the icon alone carries the meaning.
+* Do not call Owl 2 compatibility hooks in new 20.0 code: `useLayoutEffect`, `useSubEnv`, `useEnv`, `onWillRender`, or `render()`.
+* Write `setTimeout`, `localStorage`, and `addEventListener` without the deprecated `browser.` prefix. Import `location` from `@web/core/browser/browser`.
+* A `sort()` comparator that can see equal values ends on a unique key, usually `id`.
+* The old `selection_badge` widget is split: `badges_selection` for selection fields and `badges_many2one` for many2one fields.
+* Existing Owl 2 code can keep using the compatibility layer until it is ported.
 
 ---
 

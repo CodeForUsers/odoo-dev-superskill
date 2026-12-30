@@ -42,6 +42,33 @@ _SUDO_MESSAGE = (
     "Use of sudo(). Review if privilege escalation is necessary "
     "and keep it scoped to the minimum."
 )
+_PICKLE_MESSAGE = (
+    "pickle can execute arbitrary code on load. Store or exchange data with JSON."
+)
+_EVAL_MESSAGE = (
+    "eval()/exec() run attacker-controlled code. Use json.loads() or "
+    "ast.literal_eval()."
+)
+_OPEN_MESSAGE = (
+    "Built-in open() is not confined to addon paths. Use odoo.tools.file_open()."
+)
+_MUTABLE_DEFAULT_MESSAGE = (
+    "Mutable default argument. Lists and dicts persist across calls; "
+    "use None and create the value inside the function."
+)
+_ORDER_MESSAGE = (
+    "_order must end on a unique field, usually id, so pagination and "
+    "search(..., limit=1) stay stable."
+)
+_TRAW_MESSAGE_20 = (
+    "t-raw is gone from Odoo 20 QWeb. Render with t-out."
+)
+_TRAW_MESSAGE_LEGACY = (
+    "t-raw is deprecated. Render with t-out."
+)
+_TRAW_MESSAGE_14 = (
+    "t-raw inserts unescaped HTML. Render text with t-esc."
+)
 
 
 def _is_cursor_name(name):
@@ -81,6 +108,61 @@ def _is_sudo_call(node):
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "sudo"
     )
+
+
+def _is_pickle_use(node, pickle_names):
+    """Return True for pickle.loads/load/dumps/dump calls."""
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return False
+    if node.func.attr not in {"load", "loads", "dump", "dumps"}:
+        return False
+    value = node.func.value
+    return isinstance(value, ast.Name) and value.id in pickle_names
+
+
+def _is_eval_or_exec(node):
+    """Return True for builtin eval() or exec()."""
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in {"eval", "exec"}
+    )
+
+
+def _is_builtin_open(node):
+    """Return True for builtin open()."""
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "open"
+    )
+
+
+def _has_mutable_default(node):
+    """Return True when a function default is a list, dict, or set."""
+    defaults = list(node.args.defaults) + [
+        default for default in node.args.kw_defaults if default is not None
+    ]
+    return any(
+        isinstance(default, (ast.List, ast.Dict, ast.Set))
+        for default in defaults
+    )
+
+
+def _order_missing_tiebreaker(node):
+    """Return True when _order is a string that does not end on id."""
+    if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+        return False
+    target = node.targets[0]
+    if not isinstance(target, ast.Name) or target.id != "_order":
+        return False
+    if not isinstance(node.value, ast.Constant) or not isinstance(node.value.value, str):
+        return False
+    parts = [part.strip() for part in node.value.value.split(",") if part.strip()]
+    if not parts:
+        return False
+    last = parts[-1].split()[0]
+    return last != "id"
 
 
 def translation_uses_dynamic_format(line):
@@ -226,13 +308,22 @@ class AntiPatternChecker:
                         "Use self.env.context instead."
                     )
 
-            # 6. Deprecated name_get (17.0+)
+            # 6. Deprecated or removed name_get
             if self.odoo_version and self.odoo_version >= "17.0":
                 if re.search(r'\bdef\s+name_get\s*\(', stripped):
+                    if self.odoo_version >= "18.0":
+                        message = (
+                            f"name_get() is removed in {self.odoo_version}. "
+                            "Use _compute_display_name instead."
+                        )
+                    else:
+                        message = (
+                            f"name_get() is deprecated in {self.odoo_version}. "
+                            "Use _compute_display_name instead."
+                        )
                     self._add_finding(
                         filepath, i, "WARNING",
-                        f"name_get() is deprecated in {self.odoo_version}. "
-                        "Use _compute_display_name instead."
+                        message,
                     )
 
             # 7. Deprecated read_group (18.0+)
@@ -278,6 +369,20 @@ class AntiPatternChecker:
             self._check_python_sql_and_sudo_fallback(filepath, source)
             return
 
+        pickle_names = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "pickle" or alias.name.startswith("pickle."):
+                        pickle_names.add(alias.asname or "pickle")
+                        self._add_finding(
+                            filepath, node.lineno, "ERROR", _PICKLE_MESSAGE
+                        )
+            elif isinstance(node, ast.ImportFrom) and node.module == "pickle":
+                self._add_finding(
+                    filepath, node.lineno, "ERROR", _PICKLE_MESSAGE
+                )
+
         for node in ast.walk(tree):
             if _is_cursor_execute(node) and node.args:
                 if _unsafe_sql_argument(node.args[0]):
@@ -287,6 +392,27 @@ class AntiPatternChecker:
             if _is_sudo_call(node):
                 self._add_finding(
                     filepath, node.lineno, "WARNING", _SUDO_MESSAGE
+                )
+            if _is_pickle_use(node, pickle_names):
+                self._add_finding(
+                    filepath, node.lineno, "ERROR", _PICKLE_MESSAGE
+                )
+            if _is_eval_or_exec(node):
+                self._add_finding(
+                    filepath, node.lineno, "ERROR", _EVAL_MESSAGE
+                )
+            if _is_builtin_open(node):
+                self._add_finding(
+                    filepath, node.lineno, "WARNING", _OPEN_MESSAGE
+                )
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if _has_mutable_default(node):
+                    self._add_finding(
+                        filepath, node.lineno, "WARNING", _MUTABLE_DEFAULT_MESSAGE
+                    )
+            if _order_missing_tiebreaker(node):
+                self._add_finding(
+                    filepath, node.lineno, "WARNING", _ORDER_MESSAGE
                 )
 
     def _check_python_sql_and_sudo_fallback(self, filepath, source):
@@ -313,6 +439,10 @@ class AntiPatternChecker:
                 continue
             if ".sudo()" in stripped:
                 self._add_finding(filepath, i, "WARNING", _SUDO_MESSAGE)
+            if re.search(r"\bpickle\b", stripped):
+                self._add_finding(filepath, i, "ERROR", _PICKLE_MESSAGE)
+            if re.search(r"(?<![\w.])(?:eval|exec)\s*\(", stripped):
+                self._add_finding(filepath, i, "ERROR", _EVAL_MESSAGE)
 
     def _check_xml_file(self, filepath):
         """Check an XML file for anti-patterns."""
@@ -338,8 +468,13 @@ class AntiPatternChecker:
                         "Must use </list> instead."
                     )
 
-            # 2. <list> in 16.0/17.0 modules
-            if self.odoo_version and self.odoo_version in ("16.0", "17.0"):
+            # 2. <list> in 14.0-17.0 modules
+            if self.odoo_version and self.odoo_version in (
+                "14.0",
+                "15.0",
+                "16.0",
+                "17.0",
+            ):
                 if re.search(r"<list\b", line) and not line.strip().startswith("<!--"):
                     self._add_finding(
                         filepath, i, "ERROR",
@@ -364,6 +499,15 @@ class AntiPatternChecker:
                         "'attrs' attribute is deprecated in 17.0+. "
                         "Use direct attributes (invisible, readonly, required) instead."
                     )
+
+            # 5. t-raw: gone on 20.0, deprecated from 15.0, unescaped on 14.0
+            if re.search(r"\bt-raw\b", line) and not line.strip().startswith("<!--"):
+                if self.odoo_version and self.odoo_version >= "20.0":
+                    self._add_finding(filepath, i, "ERROR", _TRAW_MESSAGE_20)
+                elif self.odoo_version == "14.0":
+                    self._add_finding(filepath, i, "WARNING", _TRAW_MESSAGE_14)
+                else:
+                    self._add_finding(filepath, i, "WARNING", _TRAW_MESSAGE_LEGACY)
 
     def print_report(self, json_output=False):
         """Print the findings report."""

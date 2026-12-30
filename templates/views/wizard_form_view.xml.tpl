@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Wizard Form View Template — Odoo 16.0-20.0 -->
-<!-- Odoo 16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
+<!-- Wizard Form View Template — Odoo 14.0-20.0 -->
+<!-- Odoo 14.0-16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
 <!-- Odoo 17.0-20.0: conditional visibility uses invisible="..." Python expressions. -->
-<!-- Odoo 16.0/17.0: binding_view_types uses "tree,form". -->
+<!-- Odoo 14.0-17.0: binding_view_types uses "tree,form". -->
 <!-- Odoo 18.0-20.0: binding_view_types uses "list,form". -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
@@ -34,7 +34,7 @@
                         </group>
                     </group>
 
-                    <!-- Odoo 16.0 -->
+                    <!-- Odoo 14.0-16.0 -->
                     <group string="Additional Information" attrs="{'invisible': [('reason', '=', False)]}">
                         <field name="reason"
                                nolabel="1"
@@ -72,7 +72,7 @@
         <field name="view_id" ref="{{ module_name }}.view_{{ wizard_suffix }}_wizard_form"/>
         <field name="target">new</field>
         <field name="binding_model_id" ref="{{ module_name }}.model_{{ origin_model_underscore }}"/>
-        <!-- Odoo 16.0/17.0 -->
+        <!-- Odoo 14.0-17.0 -->
         <field name="binding_view_types">tree,form</field>
         <!-- Odoo 18.0-20.0:
         <field name="binding_view_types">list,form</field>

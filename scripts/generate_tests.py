@@ -219,8 +219,24 @@ def _create_dict_source(required_values: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
-def render_test_file(model: dict) -> str:
-    """Return importable TransactionCase source for one model."""
+def _manifest_series(module_path: Path) -> str | None:
+    """Return the MAJOR.MINOR prefix from the module manifest, if any."""
+    manifest_path = module_path / "__manifest__.py"
+    try:
+        manifest = ast.literal_eval(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError):
+        return None
+    if not isinstance(manifest, dict):
+        return None
+    version = str(manifest.get("version", ""))
+    parts = version.split(".")
+    if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+        return f"{parts[0]}.{parts[1]}"
+    return None
+
+
+def render_test_file(model: dict, series: str | None = None) -> str:
+    """Return importable test source for one model."""
     under = model_under(model["model_name"])
     model_name = model["model_name"]
     cls_name = class_name_for(model)
@@ -257,11 +273,19 @@ def render_test_file(model: dict) -> str:
     if extra_src:
         extra_src = "\n" + extra_src
 
+    if series == "20.0":
+        import_line_src = (
+            "from odoo.addons.base.tests.common import BaseCommon\n"
+        )
+        base_name = "BaseCommon"
+    else:
+        import_line_src = "from odoo.tests.common import TransactionCase\n"
+        base_name = "TransactionCase"
     return (
-        "from odoo.tests.common import TransactionCase\n"
-        "\n"
-        "\n"
-        f"class {cls_name}(TransactionCase):\n"
+        import_line_src
+        + "\n"
+        + "\n"
+        + f"class {cls_name}({base_name}):\n"
         f'    """Generated tests for {model_name}."""\n'
         "\n"
         f"    def test_create_{under}(self):\n"
@@ -399,7 +423,10 @@ def generate(module_path: Path, dry_run: bool = False) -> int:
         target = tests_dir / filename
         if target.exists():
             continue
-        target.write_text(render_test_file(model), encoding="utf-8")
+        target.write_text(
+            render_test_file(model, series=_manifest_series(module_path)),
+            encoding="utf-8",
+        )
         created_modules.append(filename[:-3])
         print(f"tests/{filename}")
 

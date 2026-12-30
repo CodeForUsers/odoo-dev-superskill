@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Security Template — Groups & Record Rules — Odoo 16.0-20.0 -->
-<!-- Odoo 16.0-18.0: res.groups uses category_id and users. -->
+<!-- Security Template — Groups & Record Rules — Odoo 14.0-20.0 -->
+<!-- Odoo 14.0-18.0: res.groups uses category_id and users. -->
 <!-- Odoo 19.0-20.0: res.groups uses privilege_id (res.groups.privilege) and user_ids. -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
@@ -25,7 +25,7 @@
     <!-- ──────────────────────────────────────────────────────────────────── -->
     <data noupdate="0">
 
-        <!-- Odoo 16.0-18.0 -->
+        <!-- Odoo 14.0-18.0 -->
         <!-- Module category (shown in Settings → Users → Access Rights) -->
         <record id="{{ module_name }}.module_category_{{ module_name }}" model="ir.module.category">
             <field name="name">{{ module_title }}</field>

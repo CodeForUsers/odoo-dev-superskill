@@ -29,11 +29,12 @@ Define how the agent should behave when working with XML views, XPath inheritanc
 
 ## Rules
 - Never modify XML blindly without understanding inheritance context.
-- Use version-correct syntax for list views: `<tree>` in 16/17, `<list>` in 18/19/20.
+- Use version-correct syntax for list views: `<tree>` in 14/15/16/17, `<list>` in 18/19/20.
 - In `<record>` tags, always place `id` before `model`.
 - Prefer stable XPath anchors based on field names (`field[@name='...']`) over fragile positional selectors (`//group[2]/field[3]`).
 - For web assets, organize by feature (folder with JS component, QWeb XML, and SCSS) rather than splitting by type.
 - Keep UI logic readable and maintainable.
+- On 20.0, icons need `role="img"` plus `aria-hidden` or `aria-label`. New Owl code uses Owl 3 hooks.
 - Distinguish between presentation logic and business logic.
 
 ## Avoid

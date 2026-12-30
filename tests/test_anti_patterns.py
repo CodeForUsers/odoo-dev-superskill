@@ -57,6 +57,26 @@ class TestAntiPatterns(unittest.TestCase):
             ]
         return findings
 
+    def test_name_get_is_removed_on_18(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {
+                    "models.py": (
+                        "from odoo import models\n\n"
+                        "class DemoName(models.Model):\n"
+                        "    _name = 'demo.name'\n"
+                        "    def name_get(self):\n"
+                        "        return []\n"
+                    )
+                },
+            )
+            result, payload = self._json_report(module)
+            warnings = self._findings(payload, severity="WARNING", needle="name_get")
+            self.assertTrue(warnings, payload)
+            self.assertIn("removed", warnings[0]["message"])
+            self.assertEqual(result.returncode, 0)
+
     def test_sql_format_is_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             module = self._write_module(
@@ -255,6 +275,165 @@ class TestAntiPatterns(unittest.TestCase):
                 env=env,
             )
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_pickle_is_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {
+                    "models.py": (
+                        "import pickle\n\n"
+                        "def load(data):\n"
+                        "    return pickle.loads(data)\n"
+                    )
+                },
+            )
+            result, payload = self._json_report(module)
+            errors = self._findings(payload, severity="ERROR", needle="pickle")
+            self.assertTrue(errors, payload)
+            self.assertEqual(result.returncode, 1)
+
+    def test_eval_is_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {
+                    "models.py": (
+                        "def load(expr):\n"
+                        "    return eval(expr)\n"
+                    )
+                },
+            )
+            result, payload = self._json_report(module)
+            errors = self._findings(payload, severity="ERROR", needle="eval")
+            self.assertTrue(errors, payload)
+            self.assertEqual(result.returncode, 1)
+
+    def test_literal_eval_is_allowed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {
+                    "models.py": (
+                        "import ast\n\n"
+                        "def load(expr):\n"
+                        "    return ast.literal_eval(expr)\n"
+                    )
+                },
+            )
+            result, payload = self._json_report(module)
+            self.assertFalse(self._findings(payload, needle="eval"), payload)
+            self.assertEqual(result.returncode, 0)
+
+    def test_t_raw_is_error_on_20(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {
+                    "__manifest__.py": (
+                        "{'name': 'Demo Anti', 'version': '20.0.1.0.0', "
+                        "'depends': ['base']}\n"
+                    ),
+                    "views/demo.xml": '<t t-raw="payload"/>\n',
+                },
+            )
+            result = subprocess.run(
+                [sys.executable, str(CHECKER), str(module), "--version", "20.0", "--json"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.stderr, "")
+            payload = json.loads(result.stdout)
+            errors = self._findings(payload, severity="ERROR", needle="t-raw")
+            self.assertTrue(errors, payload)
+            self.assertEqual(result.returncode, 1)
+
+    def test_t_raw_is_warning_on_18(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {"views/demo.xml": '<t t-raw="payload"/>\n'},
+            )
+            result, payload = self._json_report(module)
+            warnings = self._findings(payload, severity="WARNING", needle="t-raw")
+            self.assertTrue(warnings, payload)
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("t-out", warnings[0]["message"])
+
+    def test_t_raw_on_14_recommends_t_esc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {
+                    "__manifest__.py": (
+                        "{'name': 'Demo Anti', 'version': '14.0.1.0.0', "
+                        "'depends': ['base']}\n"
+                    ),
+                    "views/demo.xml": '<t t-raw="payload"/>\n',
+                },
+            )
+            result = subprocess.run(
+                [sys.executable, str(CHECKER), str(module), "--version", "14.0", "--json"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.stderr, "")
+            payload = json.loads(result.stdout)
+            warnings = self._findings(payload, severity="WARNING", needle="t-raw")
+            self.assertTrue(warnings, payload)
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("t-esc", warnings[0]["message"])
+            self.assertNotIn("t-out", warnings[0]["message"])
+
+    def test_mutable_default_is_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {
+                    "models.py": (
+                        "def collect(vals=[]):\n"
+                        "    return vals\n"
+                    )
+                },
+            )
+            result, payload = self._json_report(module)
+            warnings = self._findings(payload, severity="WARNING", needle="mutable")
+            self.assertTrue(warnings, payload)
+            self.assertEqual(result.returncode, 0)
+
+    def test_builtin_open_is_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {
+                    "models.py": (
+                        "def load(path):\n"
+                        "    return open(path).read()\n"
+                    )
+                },
+            )
+            result, payload = self._json_report(module)
+            warnings = self._findings(payload, severity="WARNING", needle="open")
+            self.assertTrue(warnings, payload)
+            self.assertEqual(result.returncode, 0)
+
+    def test_order_without_unique_tiebreaker_is_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(
+                tmp,
+                {
+                    "models.py": (
+                        "from odoo import models\n\n"
+                        "class DemoOrder(models.Model):\n"
+                        "    _name = 'demo.order'\n"
+                        "    _order = 'sequence'\n"
+                    )
+                },
+            )
+            result, payload = self._json_report(module)
+            warnings = self._findings(payload, severity="WARNING", needle="_order")
+            self.assertTrue(warnings, payload)
+            self.assertEqual(result.returncode, 0)
 
     def test_hidden_parent_directory_still_detects_unsafe_sql(self):
         with tempfile.TemporaryDirectory() as tmp:

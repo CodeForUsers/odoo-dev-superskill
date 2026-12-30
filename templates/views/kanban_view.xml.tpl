@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Kanban View Template — Odoo 16.0-20.0 -->
-<!-- Odoo 16.0: the card template uses t-name="kanban-box". -->
+<!-- Kanban View Template — Odoo 14.0-20.0 -->
+<!-- Odoo 14.0-16.0: the card template uses t-name="kanban-box". -->
 <!-- Odoo 17.0-20.0: the card template uses t-name="card". -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
@@ -39,7 +39,7 @@
 
                 <!-- Color configuration (uses the "color" Integer field) -->
                 <templates>
-                    <!-- Odoo 16.0: t-name="kanban-box" -->
+                    <!-- Odoo 14.0-16.0: t-name="kanban-box" -->
                     <!-- Odoo 17.0-20.0: replace t-name="kanban-box" with t-name="card" -->
                     <t t-name="kanban-box">
                         <div t-attf-class="

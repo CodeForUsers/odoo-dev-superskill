@@ -1,4 +1,4 @@
-# Odoo Version Changes, Changelog & Migrations Guide (v16.0 - v20.0)
+# Odoo Version Changes, Changelog & Migrations Guide (v14.0 - v20.0)
 
 This guide consolidates all ORM version differences, compatibility matrices, versioning conventions, and migration protocols.
 
@@ -8,20 +8,22 @@ This guide consolidates all ORM version differences, compatibility matrices, ver
 
 | Version | List view tag | Key ORM change | Frontend | Standard JS Testing | Runtime |
 |---------|---------------|----------------|----------|---------------------|---------|
+| **14.0** | `<tree>` | `name_get()`, no `Command` class | QWeb `qweb` key | QUnit | Python 3.7+ |
+| **15.0** | `<tree>` | `Command` helpers, `assets` key | assets bundles | QUnit | Python 3.7+ |
 | **16.0** | `<tree>` | `read_group` improvements | OWL 1/2 transition | QUnit | Python 3.10+ |
 | **17.0** | `<tree>` | Safe `SQL()` wrapper | OWL 2 consolidated | QUnit | Python 3.10+ |
 | **18.0** | `<list>` (**breaking**) | `_read_group` replaces `read_group` | OWL 2 | Hoot | Python 3.10+ |
 | **19.0** | `<list>` | `_search_display_name`, GROUPING SETS, `odoo.fields.Domain` | OWL 2 | Hoot | Python 3.11+ |
-| **20.0** | `<list>` | `self.env._`, `SQL()` | OWL 2 (by feature) | Hoot | Python 3.11–3.13 |
+| **20.0** | `<list>` | `self.env._`, `SQL()`, `ir.access` | Owl 3 | Hoot | Python 3.11–3.13 |
 
 ---
 
 ## 2. API Changelog & Equivalences
 
 ### Display Name Representation
-* **Odoo 16.0**: Use `name_get()` method.
-* **Odoo 17.0 / 18.0**: `name_get()` is deprecated. Use a computed `display_name` field instead.
-* **Odoo 19.0 / 20.0**: `name_get()` is **removed**. You must use `_compute_display_name()`.
+* **Odoo 14.0 / 15.0 / 16.0**: `name_get()` still exists. Prefer `_rec_names_search` for extra search fields instead of overriding `name_search`.
+* **Odoo 17.0**: `name_get()` still exists. Override `_compute_display_name` instead of `name_get`.
+* **Odoo 18.0 / 19.0 / 20.0**: `name_get()` is **removed**. You must use `_compute_display_name()`.
 
 ```python
 # Odoo 16.0
@@ -37,7 +39,7 @@ def _compute_display_name(self):
 ```
 
 ### Searching display_name
-* **Odoo 16.0 - 18.0**: Override `name_search()` when the default search is not enough.
+* **Odoo 14.0 - 18.0**: Override `name_search()` when the default search is not enough.
 * **Odoo 19.0 / 20.0**: Prefer `_search_display_name()`. `name_search()` remains public API.
 
 ```python
@@ -48,7 +50,7 @@ def _search_display_name(self, operator, value):
 ```
 
 ### Record Grouping
-* **Odoo 16.0 / 17.0**: Use `read_group()` public method.
+* **Odoo 14.0 / 15.0 / 16.0 / 17.0**: Use `read_group()` public method.
 * **Odoo 18.0 - 20.0**: `read_group()` is removed/deprecated.
   * Internal: Use `_read_group()`. Note the signature separation: `groupby` and `aggregates` are now separate list arguments.
   * External/Public APIs: Use `formatted_read_group()`.
@@ -64,7 +66,7 @@ results = self.env["sale.order"]._read_group(
 ```
 
 ### Domain Construction
-* **Odoo 16.0 - 18.0**: list domains, including prefix operators.
+* **Odoo 14.0 - 18.0**: list domains, including prefix operators.
 * **Odoo 19.0 / 20.0**: `from odoo.fields import Domain`.
   * Use Python operators `&`, `|`, `~` for inline domains.
   * Use `Domain.AND([d1, d2])` / `Domain.OR([d1, d2])` for lists of domains.
@@ -110,7 +112,11 @@ raise UserError(self.env._(f"Record {record.display_name} cannot be modified"))
   * `self._context` ➡️ `self.env.context`
 
 ### File Access
-* **Odoo 20.0**: Do not use standard `open()` for addon files; always use `odoo.tools.file_open` to prevent traversal and respect addon resolution.
+* **Odoo 14.0-20.0**: Do not use standard `open()` for addon files; always use `odoo.tools.file_open` to prevent traversal and respect addon resolution. On 14.0 the signature still accepts `subdir='addons'`. From 15.0 the extra `subdir` argument is gone.
+
+### x2many commands
+* **Odoo 14.0**: write x2many values with tuples such as `(0, 0, vals)`. The `Command` class is absent.
+* **Odoo 15.0+**: `from odoo.fields import Command` is available. Prefer `Command.create`, `Command.link`, and `Command.set`.
 
 ---
 
@@ -183,7 +189,8 @@ def migrate(cr, version):
 - [ ] Direct references to `<tree>` tags are renamed to `<list>` (when upgrading to 18.0+).
 - [ ] View `<record>` tags have attribute `id` placed before `model`.
 - [ ] Deprecated methods like `name_get()` or `read_group()` are replaced with `_compute_display_name()` and `_read_group()`.
-- [ ] When targeting Odoo 19.0 or 20.0, legacy domain operations (`expression.AND`/`OR`) are converted to `odoo.fields.Domain`. In Odoo 16.0-18.0, list domains and `expression.AND`/`OR` remain valid.
-- [ ] Dynamic strings in `_()` are replaced with `self.env._("...", count=...)`.
+- [ ] On a migration to 20.0, `ir.model.access.csv` and `ir.rule` are converted to `security/ir.access.csv`.
+- [ ] When targeting Odoo 19.0 or 20.0, legacy domain operations (`expression.AND`/`OR`) are converted to `odoo.fields.Domain`. In Odoo 14.0-18.0, list domains and `expression.AND`/`OR` remain valid.
+- [ ] On a migration to 20.0, dynamic strings in `_()` are replaced with `self.env._("...", count=...)`. Through 19.0, keep `_()` with static literals.
 - [ ] Direct references to `self._cr`, `self._uid`, `self._context` are updated to `self.env.cr`, `self.env.uid`, `self.env.context`.
 - [ ] Migration scripts (pre/post) are configured under the target folder in `migrations/`.

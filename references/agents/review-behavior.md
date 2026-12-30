@@ -16,18 +16,23 @@ Define how the agent should behave when reviewing an existing Odoo module for qu
 - Check if the module has tests and documentation.
 
 ## Workflow (2-Pass Review Model)
-1. **Pass 1 — House Rules & Baseline Compliance**:
+1. **Scope and map**:
+   - Detect the target version. On an Odoo checkout, also read `odoo/release.py` as `odoo-stable-policy` describes: a released version keeps the existing file style and a minimal diff.
+   - List every changed file and the guideline area it belongs to: Python, XML, security, tests, or `static/`.
+   - If the official Odoo skills are installed, read `references/odoo-skills.md` and load `odoo-review` plus the sibling skill that matches each file.
+2. **Pass 1 — House Rules & Baseline Compliance**:
    - Manifest & structure (`__manifest__.py`, dependencies, license, clean file layout).
-   - Security floor: verify every model in `ir.model.access.csv`, multi-company `ir.rule`, sweep for unnecessary `sudo()` or raw SQL formatting.
-   - Backend rules: attribute ordering, `self.env._(...)` translations with kwargs, plain ASCII punctuation, `odoo.fields.Domain`.
-   - Frontend/UI rules: `<list>` tags (18.0 - 20.0), `id` before `model` in `<record>`, no fragile positional XPaths.
-   - Web framework: feature-based organization, no component getters, no fragile JS patching.
-2. **Pass 2 — Merit & Architectural Judgement (Sceptical Colleague Pass)**:
+   - Security floor: verify every model has access rows (`ir.model.access.csv` or 20.0 `ir.access.csv`), multi-company restrictions, and sweep for unnecessary `sudo()`, raw SQL formatting, `eval`, `pickle`, and built-in `open()`.
+   - Backend rules: attribute ordering, `_order` ending on a unique field, translations with `_()` through 19.0 and `self.env._(...)` on 20.0, plain ASCII punctuation, and `odoo.fields.Domain` on 19.0-20.0.
+   - Frontend/UI rules: `<tree>` tags on 14.0-17.0 and `<list>` tags on 18.0-20.0, `id` before `model` in `<record>`, no fragile positional XPaths, icon `role="img"` with a label or `aria-hidden` on 20.0.
+   - Web framework: feature-based organization, no component getters, no fragile JS patching, Owl 3 hooks on new 20.0 code.
+3. **Pass 2 — Merit & Architectural Judgement (Sceptical Colleague Pass)**:
    - Does this change solve the business problem cleanly without side effects?
    - Is performance scalable (batch operations vs O(N) loop ORM queries)?
    - Are edge cases handled (empty recordsets, concurrency, multi-company)?
    - Do tests assert behavior rather than implementation details?
-3. **Report findings by severity**: Blocker (Must Fix), Warning (Should Improve), Optimization/Polish (Optional).
+   - Search consumers outside the diff: overrides, XML ids, templates, and JavaScript patches that still call the changed name.
+4. **Report findings by severity**: Blocker (Must Fix), Warning (Should Improve), Optimization/Polish (Optional). Each finding names the file, the failure scenario, and a concrete fix.
 
 ## Rules
 - Prioritize correctness, security, and maintainability over style nitpicks.
@@ -53,3 +58,4 @@ Define how the agent should behave when reviewing an existing Odoo module for qu
 - `references/migrations-and-versions.md`
 - `references/testing.md`
 - `references/maturity-levels.md`
+- `references/odoo-skills.md`

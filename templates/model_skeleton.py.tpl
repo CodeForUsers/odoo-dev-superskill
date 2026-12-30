@@ -1,13 +1,13 @@
 # Odoo Model Skeleton Template (OCA Standard)
 # Replace all {{ placeholders }} with actual values.
 # This template follows the OCA attribute ordering convention.
-# Compatible with Odoo 16.0-20.0.
+# Compatible with Odoo 14.0-20.0.
 # COPY RULES BY VERSION:
-# - Odoo 16.0-18.0: keep the live `_sql_constraints` block. Do not enable UniqueIndex.
+# - Odoo 14.0-18.0: keep the live `_sql_constraints` block. Do not enable UniqueIndex.
 # - Odoo 19.0-20.0: DELETE the `_sql_constraints` block. Do not keep it.
 #   Uncomment `models.UniqueIndex`. Use UniqueIndex for 19.0 and 20.0.
 # - `_sql_constraints` is ignored in Odoo 19.0 and 20.0.
-# - Odoo 16.0, 17.0, 18.0 and 19.0: user-facing messages use `_()`.
+# - Odoo 14.0, 15.0, 16.0, 17.0, 18.0 and 19.0: user-facing messages use `_()`.
 # - Odoo 20.0: user-facing messages use `self.env._(...)` with static literals.
 
 from odoo import _, api, fields, models
@@ -81,12 +81,12 @@ class {{ ModelClassName }}(models.Model):
     # 3. SQL Constraints
     # =========================================================================
     # COPY RULE (mandatory):
-    # - Odoo 16.0-18.0: keep the live `_sql_constraints` block below.
+    # - Odoo 14.0-18.0: keep the live `_sql_constraints` block below.
     # - Odoo 19.0-20.0: DELETE `_sql_constraints` entirely. Do not keep it.
     #   Uncomment `models.UniqueIndex` below. Use UniqueIndex for 19.0 and
     #   20.0. `_sql_constraints` is ignored in Odoo 19.0 and 20.0.
     #
-    # Odoo 16.0-18.0:
+    # Odoo 14.0-18.0:
     _sql_constraints = [
         (
             "name_unique",
@@ -106,7 +106,7 @@ class {{ ModelClassName }}(models.Model):
     # =========================================================================
     # 5. Compute methods
     # =========================================================================
-    # --- For Odoo 17.0+: use _compute_display_name instead of name_get() ---
+    # --- For Odoo 17.0+: override _compute_display_name. name_get() is gone from 18.0. ---
     # @api.depends("name")
     # def _compute_display_name(self):
     #     for rec in self:
@@ -127,7 +127,7 @@ class {{ ModelClassName }}(models.Model):
     # def _check_{{ field }}(self):
     #     for rec in self:
     #         if not rec.{{ field }}:
-    #             # Odoo 16.0, 17.0, 18.0 and 19.0:
+    #             # Odoo 14.0, 15.0, 16.0, 17.0, 18.0 and 19.0:
     #             # raise ValidationError(
     #             #     _("%(field)s is required for record %(name)s.",
     #             #       field="{{ field }}", name=rec.name)
@@ -153,7 +153,7 @@ class {{ ModelClassName }}(models.Model):
     def unlink(self):
         for rec in self:
             if rec.state not in ("draft", "cancelled"):
-                # Odoo 16.0, 17.0, 18.0 and 19.0:
+                # Odoo 14.0, 15.0, 16.0, 17.0, 18.0 and 19.0:
                 raise UserError(
                     _("Cannot delete record '%s' in state '%s'.")
                     % (rec.name, rec.state)
@@ -176,7 +176,7 @@ class {{ ModelClassName }}(models.Model):
         """Confirm the record."""
         for rec in self:
             if rec.state != "draft":
-                # Odoo 16.0, 17.0, 18.0 and 19.0:
+                # Odoo 14.0, 15.0, 16.0, 17.0, 18.0 and 19.0:
                 raise UserError(_("Only draft records can be confirmed."))
                 # Odoo 20.0:
                 # raise UserError(self.env._("Only draft records can be confirmed."))

@@ -1,9 +1,9 @@
 {
   "name": "odoo-dev-superskill",
-  "version": "1.4.0",
-  "description": "Odoo agent skill and odoo-superskill CLI for scaffolding, checking, auditing, testing, and migrating OCA-compliant modules from 16.0 to 20.0.",
+  "version": "1.4.5",
+  "description": "Odoo agent skill and odoo-superskill CLI for scaffolding, checking, auditing, testing, and migrating OCA-compliant modules from 14.0 to 20.0.",
   "compatibility": {
-    "odoo_versions": ["16.0", "17.0", "18.0", "19.0", "20.0"],
+    "odoo_versions": ["14.0", "15.0", "16.0", "17.0", "18.0", "19.0", "20.0"],
     "agents": ["claude-code", "antigravity", "cursor", "windsurf", "gemini-cli", "codex-cli"]
   },
   "behavior_templates": {
@@ -17,7 +17,7 @@
     },
     "security": {
       "path": "references/agents/security-behavior.md",
-      "trigger": "Handling access rights, security groups, ir.model.access.csv, sudo bypasses, controllers security."
+      "trigger": "Handling access rights, security groups, ir.model.access.csv, ir.access.csv, sudo bypasses, controllers security."
     },
     "xml_ui": {
       "path": "references/agents/xml-ui-behavior.md",
@@ -39,7 +39,7 @@
   "cli": {
     "command": "odoo-superskill",
     "install": [
-      "pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl",
+      "pipx install https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/v1.4.5/odoo_superskill-1.4.5-py3-none-any.whl",
       "pipx install git+https://github.com/CodeForUsers/odoo-dev-superskill.git",
       "pipx install .",
       "pip install -e ."

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# External RPC Client Template — Odoo 16.0-20.0
+# External RPC Client Template — Odoo 14.0-20.0
 # Replace all {{ placeholders }} with actual values.
 #
 # USAGE:

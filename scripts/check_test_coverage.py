@@ -154,6 +154,7 @@ class TestCoverageChecker:
                         "SavepointCase",
                         "HttpCase",
                         "SingleTransactionCase",
+                        "BaseCommon",
                     }
 
                     if any(b in test_bases for b in base_names):

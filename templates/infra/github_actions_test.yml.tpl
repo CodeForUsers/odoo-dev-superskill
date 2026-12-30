@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ODOO_VERSION: "{{ odoo_version }}"
-      # Copier action: keep "3.10" for Odoo 16.0, 17.0 and 18.0.
+      # Copier action: keep "3.10" for Odoo 14.0, 15.0, 16.0, 17.0 and 18.0.
       # Replace this value before the first run when {{ odoo_version }} is:
       #   19.0 -> "3.11"
       #   20.0 -> "3.12"

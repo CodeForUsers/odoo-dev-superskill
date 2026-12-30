@@ -31,8 +31,10 @@ jobs:
           python3 /tmp/npm-skill/.agents/skills/odoo-dev-superskill/scripts/validate_repo_consistency.py
       - name: Scaffold and check smoke test
         run: |
+          odoo-superskill scaffold --name demo_skill --title "Demo Skill" --version 14.0 --models demo.skill.record --output /tmp/scaffold14
           odoo-superskill scaffold --name demo_skill --title "Demo Skill" --version 16.0 --models demo.skill.record --output /tmp/scaffold16
           odoo-superskill scaffold --name demo_skill --title "Demo Skill" --version 20.0 --models demo.skill.record --output /tmp/scaffold20
+          odoo-superskill check /tmp/scaffold14/demo_skill --version 14.0
           odoo-superskill check /tmp/scaffold16/demo_skill --version 16.0
           odoo-superskill check /tmp/scaffold20/demo_skill --version 20.0
           odoo-superskill audit /tmp/scaffold20/demo_skill --json

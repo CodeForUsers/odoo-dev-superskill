@@ -15,6 +15,10 @@ GIT_INSTALL = "pipx install git+https://github.com/CodeForUsers/odoo-dev-supersk
 ACTION_REF = (
     "CodeForUsers/odoo-dev-superskill/.github/actions/odoo-superskill-check@main"
 )
+WHEEL_145 = (
+    "https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/"
+    "v1.4.5/odoo_superskill-1.4.5-py3-none-any.whl"
+)
 WHEEL_140 = (
     "https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/"
     "v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl"
@@ -120,16 +124,17 @@ class TestOdooSuperskillCheckAction(unittest.TestCase):
         self.assertIn("odoo-version:", text)
         self.assertIn("odoo -i module --test-enable --stop-after-init", text)
 
-    def test_readme_documents_action_and_public_140_install(self):
+    def test_readme_documents_action_and_public_145_install(self):
         text = README.read_text()
         self.assertIn("odoo-superskill-check", text)
         self.assertIn("module-path", text)
         self.assertIn("odoo-version", text)
         self.assertIn(GIT_INSTALL, text)
-        self.assertIn(WHEEL_140, text)
+        self.assertIn(WHEEL_145, text)
+        self.assertNotIn(WHEEL_140, text)
         self.assertNotIn(WHEEL_131, text)
         self.assertIn(
             "pipx install https://github.com/CodeForUsers/odoo-dev-superskill/"
-            "releases/download/v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl",
+            "releases/download/v1.4.5/odoo_superskill-1.4.5-py3-none-any.whl",
             text,
         )

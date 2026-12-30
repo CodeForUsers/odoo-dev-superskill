@@ -13,12 +13,15 @@ SCAFFOLD = ROOT / "scripts" / "scaffold_module.py"
 
 
 class TestCheckControllers(unittest.TestCase):
-    def _write_module(self, tmp, controller_src, extra_files=None, filename="main.py"):
+    def _write_module(
+        self, tmp, controller_src, extra_files=None, filename="main.py", version="18.0"
+    ):
         module = Path(tmp) / "demo_controllers"
         (module / "controllers").mkdir(parents=True)
         (module / "__init__.py").write_text("from . import controllers\n")
         (module / "__manifest__.py").write_text(
-            "{'name': 'Demo Controllers', 'version': '18.0.1.0.0', 'depends': ['base']}\n"
+            "{'name': 'Demo Controllers', 'version': '%s.1.0.0', 'depends': ['base']}\n"
+            % version
         )
         (module / "controllers" / "__init__.py").write_text("from . import main\n")
         (module / "controllers" / filename).write_text(controller_src)
@@ -332,6 +335,52 @@ class TestCheckControllers(unittest.TestCase):
             module = self._write_module(tmp, src)
             result, payload = self._json_report(module)
             errors = self._findings(payload, severity="ERROR", needle="auth")
+            self.assertTrue(errors, payload)
+            self.assertEqual(result.returncode, 1)
+
+    def test_public_json2_without_csrf_is_error(self):
+        src = (
+            "from odoo import http\n\n"
+            "class DemoController(http.Controller):\n"
+            "    @http.route('/demo/api2', type='json2', auth='public')\n"
+            "    def api2(self):\n"
+            "        return {}\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(tmp, src, version="20.0")
+            result, payload = self._json_report(module)
+            errors = self._findings(payload, severity="ERROR", needle="csrf")
+            self.assertTrue(errors, payload)
+            self.assertEqual(result.returncode, 1)
+
+    def test_json_type_is_deprecated_on_19(self):
+        src = (
+            "from odoo import http\n\n"
+            "class DemoController(http.Controller):\n"
+            "    @http.route('/demo/rpc', type='json', auth='user')\n"
+            "    def rpc(self):\n"
+            "        return {}\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(tmp, src, version="19.0")
+            result, payload = self._json_report(module)
+            warnings = self._findings(payload, severity="WARNING", needle="jsonrpc")
+            self.assertTrue(warnings, payload)
+            self.assertEqual(self._findings(payload, severity="ERROR"), [])
+            self.assertEqual(result.returncode, 0)
+
+    def test_bearer_without_scope_is_error_on_20(self):
+        src = (
+            "from odoo import http\n\n"
+            "class DemoController(http.Controller):\n"
+            "    @http.route('/demo/token', type='http', auth='bearer')\n"
+            "    def token(self):\n"
+            "        return 'ok'\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(tmp, src, version="20.0")
+            result, payload = self._json_report(module)
+            errors = self._findings(payload, severity="ERROR", needle="bearer_scope")
             self.assertTrue(errors, payload)
             self.assertEqual(result.returncode, 1)
 

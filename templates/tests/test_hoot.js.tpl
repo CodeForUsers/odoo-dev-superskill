@@ -10,7 +10,7 @@
 //       ]
 //   - Run via Odoo test runner or: odoo-bin --test-tags hoot
 //
-// NOTE: Hoot replaces QUnit as of Odoo 18.0. For Odoo 16.0/17.0, use QUnit.
+// NOTE: Hoot replaces QUnit as of Odoo 18.0. For Odoo 14.0-17.0, use QUnit.
 // See references/testing.md for the QUnit ↔ Hoot migration table.
 
 import {

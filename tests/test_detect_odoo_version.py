@@ -45,3 +45,46 @@ class TestDetectOdooVersionJson(unittest.TestCase):
         self.assertIn("Detected Odoo version: 16.0", result.stdout)
         with self.assertRaises(json.JSONDecodeError):
             json.loads(result.stdout)
+
+    def test_git_branch_wins_over_old_manifest_during_migration(self):
+        tmp_root = ROOT / ".tmp"
+        tmp_root.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=tmp_root) as tmp:
+            module = Path(tmp) / "demo_branch"
+            module.mkdir()
+            (module / "__manifest__.py").write_text(
+                "{'name': 'Demo Branch', 'version': '18.0.1.0.0', 'depends': ['base']}\n"
+            )
+            subprocess.run(
+                ["git", "init", "-b", "19.0"],
+                cwd=tmp,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            result = run_detect("--json", str(module))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload, {"version": "19.0"})
+            self.assertEqual(result.stdout.strip(), json.dumps(payload))
+
+    def test_non_version_git_branch_falls_back_to_manifest(self):
+        tmp_root = ROOT / ".tmp"
+        tmp_root.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=tmp_root) as tmp:
+            module = Path(tmp) / "demo_main"
+            module.mkdir()
+            (module / "__manifest__.py").write_text(
+                "{'name': 'Demo Main', 'version': '17.0.1.0.0', 'depends': ['base']}\n"
+            )
+            subprocess.run(
+                ["git", "init", "-b", "main"],
+                cwd=tmp,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            result = run_detect("--json", str(module))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload, {"version": "17.0"})

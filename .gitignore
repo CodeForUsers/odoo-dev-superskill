@@ -10,4 +10,5 @@ dist/
 venv/
 .agents/
 .superpowers/
+.tmp/
 

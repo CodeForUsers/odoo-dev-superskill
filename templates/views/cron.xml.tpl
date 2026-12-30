@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Cron (Scheduled Action) Template — Odoo 16.0-20.0 -->
-<!-- Odoo 16.0/17.0: ir.cron uses numbercall (-1 = run indefinitely). -->
+<!-- Cron (Scheduled Action) Template — Odoo 14.0-20.0 -->
+<!-- Odoo 14.0-17.0: ir.cron uses numbercall (-1 = run indefinitely). -->
 <!-- Odoo 18.0-20.0: omit numbercall; an active cron runs on its interval. -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
@@ -10,7 +10,7 @@
   - code:             Python expression that calls the method
   - interval_number:  How many units between executions
   - interval_type:    'minutes', 'hours', 'days', 'weeks', 'months'
-  - numbercall:       Odoo 16.0/17.0 only. -1 = run indefinitely; N = run N times then deactivate
+  - numbercall:       Odoo 14.0-17.0 only. -1 = run indefinitely; N = run N times then deactivate
   - nextcall:         First execution datetime (defaults to next interval)
   - active:           False = paused
   - priority:         Lower number = higher priority (default 5)
@@ -25,7 +25,7 @@
     <data noupdate="1">
 
         <!-- ── Daily Cron ────────────────────────────────────────────────── -->
-        <!-- Odoo 16.0/17.0 -->
+        <!-- Odoo 14.0-17.0 -->
         <record id="{{ module_name }}.cron_{{ action_name }}_daily" model="ir.cron">
             <field name="name">{{ module_title }}: {{ action_label }} (Daily)</field>
             <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
@@ -49,7 +49,7 @@
         -->
 
         <!-- ── Hourly Cron ───────────────────────────────────────────────── -->
-        <!-- Odoo 16.0/17.0:
+        <!-- Odoo 14.0-17.0:
         <record id="{{ module_name }}.cron_{{ action_name }}_hourly" model="ir.cron">
             <field name="name">{{ module_title }}: {{ action_label }} (Hourly)</field>
             <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>
@@ -74,7 +74,7 @@
         -->
 
         <!-- ── Every N minutes ──────────────────────────────────────────── -->
-        <!-- Odoo 16.0/17.0:
+        <!-- Odoo 14.0-17.0:
         <record id="{{ module_name }}.cron_{{ action_name }}_minutes" model="ir.cron">
             <field name="name">{{ module_title }}: {{ action_label }} (30 min)</field>
             <field name="model_id" ref="{{ module_name }}.model_{{ model_underscore }}"/>

@@ -1,4 +1,4 @@
-/* Custom Stylesheet Template (SCSS) — Odoo 16.0-20.0
+/* Custom Stylesheet Template (SCSS) — Odoo 14.0-20.0
    Replace all {{ placeholders }} with actual values.
 
    USAGE:

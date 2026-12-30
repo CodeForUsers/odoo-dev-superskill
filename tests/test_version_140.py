@@ -4,6 +4,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+WHEEL_145 = (
+    "https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/"
+    "v1.4.5/odoo_superskill-1.4.5-py3-none-any.whl"
+)
 WHEEL_140 = (
     "https://github.com/CodeForUsers/odoo-dev-superskill/releases/download/"
     "v1.4.0/odoo_superskill-1.4.0-py3-none-any.whl"
@@ -50,30 +54,32 @@ def _version_fields():
     }
 
 
-class TestVersion140(unittest.TestCase):
-    def test_six_metadata_files_declare_140(self):
+class TestVersion145(unittest.TestCase):
+    def test_six_metadata_files_declare_145(self):
         fields = _version_fields()
         for name, value in fields.items():
-            self.assertEqual(value, "1.4.0", f"{name} version field is {value!r}")
+            self.assertEqual(value, "1.4.5", f"{name} version field is {value!r}")
 
-    def test_six_metadata_version_fields_are_not_131(self):
+    def test_six_metadata_version_fields_are_not_140(self):
         fields = _version_fields()
-        leftovers = [name for name, value in fields.items() if value == "1.3.1"]
-        self.assertEqual(leftovers, [], f"version fields still 1.3.1: {leftovers}")
+        leftovers = [name for name, value in fields.items() if value == "1.4.0"]
+        self.assertEqual(leftovers, [], f"version fields still 1.4.0: {leftovers}")
 
-    def test_public_docs_point_at_v140_wheel(self):
+    def test_public_docs_point_at_v145_wheel(self):
         for rel in ("README.md", "SKILL.md", "skill-manifest.json"):
-            self.assertIn(WHEEL_140, _read(rel), rel)
+            self.assertIn(WHEEL_145, _read(rel), rel)
 
-    def test_public_docs_do_not_point_at_v131_wheel(self):
+    def test_public_docs_do_not_point_at_older_wheels(self):
         for rel in ("README.md", "SKILL.md", "skill-manifest.json"):
-            self.assertNotIn(WHEEL_131, _read(rel), rel)
+            text = _read(rel)
+            self.assertNotIn(WHEEL_140, text, rel)
+            self.assertNotIn(WHEEL_131, text, rel)
 
     def test_public_docs_keep_git_install(self):
         for rel in ("README.md", "SKILL.md", "skill-manifest.json"):
             self.assertIn(GIT_INSTALL, _read(rel), rel)
 
-    def test_readme_documents_140_cli_commands(self):
+    def test_readme_documents_145_cli_commands(self):
         readme = _read("README.md")
         for command in README_COMMANDS:
             self.assertIn(command, readme, command)

@@ -5,7 +5,7 @@ Generates a complete, ready-to-use Odoo module directory structure including:
 - __manifest__.py
 - models/ (with the given model names)
 - views/  (form + list/tree depending on version)
-- security/ir.model.access.csv
+- security/ir.model.access.csv (14.0-19.0) or security/ir.access.csv (20.0)
 - tests/
 - README structure (readme/)
 
@@ -42,7 +42,7 @@ from datetime import date
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 
-SUPPORTED_VERSIONS = {"16.0", "17.0", "18.0", "19.0", "20.0"}
+SUPPORTED_VERSIONS = {"14.0", "15.0", "16.0", "17.0", "18.0", "19.0", "20.0"}
 CURRENT_YEAR = date.today().year
 
 # ─── Template Strings ─────────────────────────────────────────────────────────
@@ -61,7 +61,7 @@ MANIFEST_TEMPLATE = '''{{
     ],
     "data": [
         "security/security.xml",
-        "security/ir.model.access.csv",
+        "{acl_csv}",
 {views_data}    ],
     "demo": [
         "demo/demo_data.xml",
@@ -250,6 +250,7 @@ VIEWS_TEMPLATE_16 = VIEWS_TEMPLATE_17.replace(
 )
 
 ACL_HEADER = "id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n"
+ACCESS_HEADER = "id,name,model_id,group_id/id,operation,domain\n"
 
 SECURITY_XML = '''<?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
@@ -421,6 +422,14 @@ class Test{class_name}(TransactionCase):
             }})
 '''
 
+TEST_TEMPLATE_20 = TEST_TEMPLATE.replace(
+    "from odoo.tests.common import TransactionCase",
+    "from odoo.addons.base.tests.common import BaseCommon",
+).replace(
+    "class Test{class_name}(TransactionCase):",
+    "class Test{class_name}(BaseCommon):",
+)
+
 README_DESCRIPTION = """{module_title}
 {"=" * len(module_title)}
 
@@ -469,7 +478,7 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
     print(f"\n🚀 Scaffolding module '{module_name}' (Odoo {odoo_version})...")
     print(f"   Output: {base}\n")
 
-    if odoo_version == "16.0":
+    if odoo_version in ("14.0", "15.0", "16.0"):
         views_template = VIEWS_TEMPLATE_16
     elif odoo_version == "17.0":
         views_template = VIEWS_TEMPLATE_17
@@ -484,10 +493,16 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
     views_data_lines.append('        "views/menus.xml",')
     views_data = "\n".join(views_data_lines) + "\n"
 
+    acl_csv = (
+        "security/ir.access.csv"
+        if odoo_version == "20.0"
+        else "security/ir.model.access.csv"
+    )
     manifest = MANIFEST_TEMPLATE.format(
         module_title=module_title,
         odoo_version=odoo_version,
         views_data=views_data,
+        acl_csv=acl_csv,
     )
     create_file(os.path.join(base, "__manifest__.py"), manifest, dry_run)
 
@@ -557,30 +572,50 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
     )
 
     # ── security/ ──────────────────────────────────────────────────────────
-    acl_lines = [ACL_HEADER]
+    uses_ir_access = odoo_version == "20.0"
+    acl_csv_name = "ir.access.csv" if uses_ir_access else "ir.model.access.csv"
+    acl_lines = [ACCESS_HEADER if uses_ir_access else ACL_HEADER]
     for model_name in models:
         model_under = model_to_underscore(model_name)
-        acl_lines.append(
-            f"access_{model_under}_user,{model_name}.user,"
-            f"model_{model_under},{module_name}.group_{module_name}_user,1,1,1,0\n"
-        )
-        acl_lines.append(
-            f"access_{model_under}_manager,{model_name}.manager,"
-            f"model_{model_under},{module_name}.group_{module_name}_manager,1,1,1,1\n"
-        )
+        model_title = model_to_title(model_name)
+        if uses_ir_access:
+            acl_lines.append(
+                f"access_{model_under}_user,{model_name}.user,"
+                f"{model_name},{module_name}.group_{module_name}_user,cru,\n"
+            )
+            acl_lines.append(
+                f"access_{model_under}_manager,{model_name}.manager,"
+                f"{model_name},{module_name}.group_{module_name}_manager,crud,\n"
+            )
+            acl_lines.append(
+                f"{model_under}_company_rule,{model_title} multi-company,"
+                f"{model_name},,crud,"
+                "\"[('company_id', 'in', company_ids)]\"\n"
+            )
+        else:
+            acl_lines.append(
+                f"access_{model_under}_user,{model_name}.user,"
+                f"model_{model_under},{module_name}.group_{module_name}_user,1,1,1,0\n"
+            )
+            acl_lines.append(
+                f"access_{model_under}_manager,{model_name}.manager,"
+                f"model_{model_under},{module_name}.group_{module_name}_manager,1,1,1,1\n"
+            )
 
     create_file(
-        os.path.join(base, "security", "ir.model.access.csv"),
+        os.path.join(base, "security", acl_csv_name),
         "".join(acl_lines), dry_run,
     )
-    rules = "".join(
-        COMPANY_RULE_TEMPLATE.format(
-            module_name=module_name,
-            model_under=model_to_underscore(model_name),
-            model_title=model_to_title(model_name),
+    rules = ""
+    if not uses_ir_access:
+        rules = "".join(
+            COMPANY_RULE_TEMPLATE.format(
+                module_name=module_name,
+                model_under=model_to_underscore(model_name),
+                model_title=model_to_title(model_name),
+            )
+            for model_name in models
         )
-        for model_name in models
-    )
     security_xml = SECURITY_XML_19 if odoo_version in ("19.0", "20.0") else SECURITY_XML
     create_file(
         os.path.join(base, "security", "security.xml"),
@@ -603,7 +638,8 @@ def scaffold_module(module_name, module_title, odoo_version, models, output_dir,
     for model_name in models:
         model_under = model_to_underscore(model_name)
         class_name = model_to_class_name(model_name)
-        test_code = TEST_TEMPLATE.format(
+        test_template = TEST_TEMPLATE_20 if odoo_version == "20.0" else TEST_TEMPLATE
+        test_code = test_template.format(
             class_name=class_name,
             model_name=model_name,
             model_under=model_under,

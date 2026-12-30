@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Multi-Company Record Rules (ir.rule) Template — Odoo 16.0-20.0 -->
+<!-- Multi-Company Record Rules (ir.rule) Template — Odoo 14.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!--
   RULES FOR MULTI-COMPANY:

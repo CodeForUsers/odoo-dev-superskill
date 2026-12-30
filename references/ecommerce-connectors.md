@@ -1,11 +1,11 @@
 # E-commerce Connectors — Odoo OCA Development
 
-Design patterns for e-commerce connectors on Odoo (16.0–20.0).
+Design patterns for e-commerce connectors on Odoo (14.0–20.0).
 Covers Amazon, eBay, WooCommerce, Mirakl, and Temu.
 
 > **Note**: the architecture patterns are **agnostic of the Odoo version**,
-> except for the configuration view syntax (`<tree>` in 16/17 vs `<list>`
-> in 18/19/20) and SQL constraints (`_sql_constraints` in 16.0-18.0;
+> except for the configuration view syntax (`<tree>` in 14/15/16/17 vs `<list>`
+> in 18/19/20) and SQL constraints (`_sql_constraints` in 14.0-18.0;
 > `models.Constraint` / `models.UniqueIndex` in 19.0-20.0). See
 > `references/frontend-ui-rules.md` for the correct tag.
 
@@ -32,7 +32,7 @@ my_connector/
 ├── wizards/
 │   └── sync_wizard.py             # Manual synchronization wizard
 ├── security/
-│   ├── ir.model.access.csv
+│   ├── ir.model.access.csv          # ir.access.csv on Odoo 20.0
 │   └── security.xml
 └── tests/
     ├── __init__.py
@@ -199,7 +199,7 @@ class ConnectorBinding(models.Model):
         ondelete="cascade",
     )
 
-    # Odoo 16.0-18.0: _sql_constraints is still applied.
+    # Odoo 14.0-18.0: _sql_constraints is still applied.
     _sql_constraints = [
         (
             "unique_external_per_backend",

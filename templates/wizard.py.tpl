@@ -1,15 +1,15 @@
-# Wizard (TransientModel) Template — Odoo 16.0-20.0 (OCA Standard)
+# Wizard (TransientModel) Template — Odoo 14.0-20.0 (OCA Standard)
 # Replace all {{ placeholders }} with actual values.
-# Odoo 16.0, 17.0, 18.0 and 19.0: user-facing messages use `_()`.
+# Odoo 14.0, 15.0, 16.0, 17.0, 18.0 and 19.0: user-facing messages use `_()`.
 # Odoo 20.0: user-facing messages use `self.env._(...)` with static literals.
-# Odoo 16.0/17.0: window actions use view_mode "tree,form".
+# Odoo 14.0-17.0: window actions use view_mode "tree,form".
 # Odoo 18.0-20.0: window actions use view_mode "list,form".
 #
 # USAGE:
 #   - TransientModel for temporary dialogs/wizards
 #   - Define a Many2one to the originating model ({{ origin_model }})
 #   - The action method returns an ir.actions.act_window or closes the dialog
-#   - Always define ACLs in ir.model.access.csv for the wizard model
+#   - Always define ACLs: ir.model.access.csv through Odoo 19.0, ir.access.csv on 20.0
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -69,7 +69,7 @@ class {{ WizardClassName }}(models.TransientModel):
     def _check_{{ origin_field }}_ids(self):
         for wizard in self:
             if not wizard.{{ origin_field }}_ids:
-                # Odoo 16.0, 17.0, 18.0 and 19.0:
+                # Odoo 14.0, 15.0, 16.0, 17.0, 18.0 and 19.0:
                 raise ValidationError(
                     _("You must select at least one record to process.")
                 )
@@ -86,7 +86,7 @@ class {{ WizardClassName }}(models.TransientModel):
         self.ensure_one()
 
         if not self.{{ origin_field }}_ids:
-            # Odoo 16.0, 17.0, 18.0 and 19.0:
+            # Odoo 14.0, 15.0, 16.0, 17.0, 18.0 and 19.0:
             raise UserError(_("No records selected."))
             # Odoo 20.0:
             # raise UserError(self.env._("No records selected."))
@@ -113,7 +113,7 @@ class {{ WizardClassName }}(models.TransientModel):
         return {
             "type": "ir.actions.act_window",
             "res_model": "{{ origin_model }}",
-            "view_mode": "tree,form",  # Odoo 16.0/17.0. Use "list,form" for Odoo 18.0-20.0
+            "view_mode": "tree,form",  # Odoo 14.0-17.0. Use "list,form" for Odoo 18.0-20.0
             "domain": [("id", "in", self.{{ origin_field }}_ids.ids)],
             "target": "current",
         }

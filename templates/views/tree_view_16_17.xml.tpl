@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Tree (List) View Template for Odoo 16.0 / 17.0 -->
+<!-- Tree (List) View Template for Odoo 14.0 / 15.0 / 16.0 / 17.0 -->
 <!-- In these versions, use <tree> as the root tag for list views. -->
-<!-- Odoo 16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
+<!-- Odoo 14.0-16.0: conditional visibility uses attrs="{'invisible': [...]}". -->
 <!-- Odoo 17.0: conditional visibility uses invisible="..." Python expressions. -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <odoo>
@@ -35,7 +35,7 @@
         <field name="arch" type="xml">
             <form string="{{ model_title }}">
                 <header>
-                    <!-- Odoo 16.0 -->
+                    <!-- Odoo 14.0-16.0 -->
                     <button name="action_confirm"
                             type="object"
                             string="Confirm"

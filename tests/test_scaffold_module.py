@@ -49,6 +49,9 @@ class TestScaffoldModule(unittest.TestCase):
             self.assertNotIn("_sql_constraints", model)
             self.assertIn("self.env._(", model)
             self.assertIn('ref="base.main_company"', demo)
+            tests = (module / "tests" / "test_demo_skill_record.py").read_text()
+            self.assertIn("BaseCommon", tests)
+            self.assertIn("odoo.addons.base.tests.common", tests)
 
     def test_generated_module_passes_own_validators(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -137,6 +140,74 @@ class TestScaffoldModule(unittest.TestCase):
             self.assertNotEqual(xml_pos, -1, manifest)
             self.assertNotEqual(csv_pos, -1, manifest)
             self.assertLess(xml_pos, csv_pos, manifest)
+
+    def test_odoo_19_still_uses_legacy_access_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = scaffold("19.0", tmp)
+            self.assertTrue((module / "security" / "ir.model.access.csv").is_file())
+            self.assertFalse((module / "security" / "ir.access.csv").exists())
+            security = (module / "security" / "security.xml").read_text()
+            self.assertIn('model="ir.rule"', security)
+            manifest = (module / "__manifest__.py").read_text()
+            self.assertIn("security/ir.model.access.csv", manifest)
+            self.assertNotIn("security/ir.access.csv", manifest)
+
+    def test_odoo_20_uses_ir_access_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = scaffold("20.0", tmp)
+            csv_path = module / "security" / "ir.access.csv"
+            self.assertTrue(csv_path.is_file(), "20.0 must write security/ir.access.csv")
+            self.assertFalse(
+                (module / "security" / "ir.model.access.csv").exists(),
+                "20.0 must not write security/ir.model.access.csv",
+            )
+            csv_text = csv_path.read_text()
+            self.assertTrue(
+                csv_text.startswith("id,name,model_id,group_id/id,operation,domain\n"),
+                csv_text,
+            )
+            self.assertIn(
+                "access_demo_skill_record_user,demo.skill.record.user,"
+                "demo.skill.record,demo_skill.group_demo_skill_user,cru,",
+                csv_text,
+            )
+            self.assertIn(
+                "access_demo_skill_record_manager,demo.skill.record.manager,"
+                "demo.skill.record,demo_skill.group_demo_skill_manager,crud,",
+                csv_text,
+            )
+            self.assertIn(
+                'demo_skill_record_company_rule,Demo Skill Record multi-company,'
+                'demo.skill.record,,crud,"[(\'company_id\', \'in\', company_ids)]"',
+                csv_text,
+            )
+            security = (module / "security" / "security.xml").read_text()
+            self.assertNotIn('model="ir.rule"', security)
+            self.assertIn("privilege_id", security)
+            manifest = (module / "__manifest__.py").read_text()
+            xml_pos = manifest.find("security/security.xml")
+            csv_pos = manifest.find("security/ir.access.csv")
+            self.assertNotEqual(xml_pos, -1, manifest)
+            self.assertNotEqual(csv_pos, -1, manifest)
+            self.assertLess(xml_pos, csv_pos, manifest)
+            self.assertNotIn("security/ir.model.access.csv", manifest)
+
+    def test_generated_20_module_passes_access_and_rule_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = scaffold("20.0", tmp)
+            commands = [
+                ["scripts/validate_manifest.py", str(module)],
+                ["scripts/check_acls.py", str(module)],
+                ["scripts/check_rules.py", str(module)],
+            ]
+            for command in commands:
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / command[0]), *command[1:]],
+                    capture_output=True,
+                    text=True,
+                )
+                combined = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 0, combined)
 
 
 def _load_anti_patterns():

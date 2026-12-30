@@ -16,6 +16,22 @@ class LinterAutofixer:
     def __init__(self, module_path):
         self.module_path = os.path.abspath(module_path)
         self.script_dir = os.path.dirname(os.path.abspath(__file__))
+
+    def _series(self):
+        """Return the MAJOR.MINOR prefix from the module manifest, if any."""
+        manifest_path = os.path.join(self.module_path, "__manifest__.py")
+        if not os.path.isfile(manifest_path):
+            return None
+        try:
+            import ast
+            with open(manifest_path, "r", encoding="utf-8") as handle:
+                manifest = ast.literal_eval(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            return None
+        if not isinstance(manifest, dict):
+            return None
+        version = str(manifest.get("version", ""))
+        return version[:4] if len(version) >= 4 else None
         
     def run_command(self, script_name, extra_args=None):
         """Execute a validation script and return its JSON output.
@@ -70,19 +86,33 @@ class LinterAutofixer:
             
         security_dir = os.path.join(self.module_path, "security")
         os.makedirs(security_dir, exist_ok=True)
-        acl_path = os.path.join(security_dir, "ir.model.access.csv")
+        uses_ir_access = self._series() == "20.0"
+        csv_name = "ir.access.csv" if uses_ir_access else "ir.model.access.csv"
+        acl_path = os.path.join(security_dir, csv_name)
         
         file_exists = os.path.exists(acl_path)
         write_header = not file_exists or os.path.getsize(acl_path) == 0
         
         new_lines = []
         if write_header:
-            new_lines.append("id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n")
+            if uses_ir_access:
+                new_lines.append("id,name,model_id,group_id/id,operation,domain\n")
+            else:
+                new_lines.append("id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n")
             
         for m in missing_models:
             model_name = m["model"]
             model_under = model_name.replace(".", "_")
-            new_lines.append(f"access_{model_under}_user,model.{model_name},model_{model_under},base.group_user,1,1,1,1\n")
+            if uses_ir_access:
+                new_lines.append(
+                    f"access_{model_under}_user,model.{model_name},"
+                    f"{model_name},base.group_user,crud,\n"
+                )
+            else:
+                new_lines.append(
+                    f"access_{model_under}_user,model.{model_name},"
+                    f"model_{model_under},base.group_user,1,1,1,1\n"
+                )
             
         with open(acl_path, "a" if file_exists else "w", encoding="utf-8") as f:
             f.writelines(new_lines)

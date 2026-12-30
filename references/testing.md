@@ -1,6 +1,6 @@
 # Testing — Odoo OCA Development
 
-Testing guide for Odoo modules (16.0–20.0).
+Testing guide for Odoo modules (14.0–20.0).
 
 ---
 
@@ -13,7 +13,7 @@ tests/
 ├── test_sale_order_line.py     # sale.order.line model tests
 ├── test_controller.py          # HTTP controller tests
 └── test_js/                    # Frontend tests (if applicable)
-    └── test_widget.js          # QUnit (16/17) or Hoot (18/19/20)
+    └── test_widget.js          # QUnit (14/15/16/17) or Hoot (18/19/20)
 ```
 
 ```python
@@ -32,12 +32,18 @@ from . import test_controller
 | Class | Usage | Transaction |
 |-------|-------|-------------|
 | `TransactionCase` | Unit tests, CRUD, business logic | Rollback after each test |
-| `SavepointCase` | Tests with shared `setUpClass` (16.0) | Rollback after the class |
+| `BaseCommon` | Shared fixtures on top of `TransactionCase` (16.0+) | Rollback after each test |
+| `SavepointCase` | Tests with shared `setUpClass` (14.0; deprecated on 15.0; still documented on 16.0) | Rollback after the class |
 | `HttpCase` | Tests needing HTTP request or JS tours | Real commit |
 | `Form` | Simulating form interaction (onchange) | Depends on parent class |
 
 > **Note**: Starting from 17.0, `SavepointCase` and `TransactionCase` behave
-> similarly. Use `TransactionCase` by default.
+> similarly. Use `TransactionCase` by default through 19.0. OCA recommends
+> `BaseCommon` when the module already has a common fixture class. The
+> official Odoo 20 test guideline starts new business tests from
+> `odoo.addons.base.tests.common.BaseCommon`. On Odoo 20.0, `BaseCommon`
+> runs as a plain internal user; set `_test_user_groups = None` only when
+> the test must run as the superuser.
 
 ### Basic Test with TransactionCase
 
@@ -162,6 +168,12 @@ class TestMyController(HttpCase):
         self.assertEqual(response.status_code, 200)
 ```
 
+### Restricted users, clocks, and JSON-RPC
+* Call `self.env.invalidate_all()` right before a step that runs as another user or company. A cached field value skips access checks.
+* On Odoo 20.0, freeze both Python time and the cursor with `self.mock_datetime_and_now(dt)` when the test reads `create_date`, `write_date`, or `self.env.cr.now()`.
+* From 17.0, call a JSON-RPC route with `self.make_jsonrpc_request(route, params)` and assert on the result. A JSON-RPC error still answers HTTP 200.
+* A test never commits its cursor, so `postcommit` hooks do not run unless the test opens a committing test cursor or uses `HttpCase`.
+
 ---
 
 ## 3. Test Tags
@@ -211,6 +223,10 @@ odoo-bin -d testdb -i my_module --test-tags=/my_module:TestSaleOrder.test_create
 ---
 
 ## 4. Frontend Tests
+
+Odoo 14.0 and 15.0 also run frontend tests with QUnit. On 14.0, modules are declared with `odoo.define`. The sample below is the 16.0 / 17.0 Owl test style.
+
+UI tours follow the same split. On 14.0-16.0, register the tour with `odoo.define` and `tour.register`. On 14.0, load the tour file by inheriting `web.assets_tests` in XML. On 15.0-20.0, add the file to the manifest `web.assets_tests` bundle. On 17.0-20.0, register the tour with `registry.category("web_tour.tours")`. See `templates/tests/tour.js.tpl`.
 
 ### Odoo 16.0 / 17.0: QUnit
 

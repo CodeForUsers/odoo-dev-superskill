@@ -2,8 +2,10 @@
 """Check that all models defined in Python code have ACL entries.
 
 For each model with a _name attribute found in the models/ directory,
-this script verifies that the module's ir.model.access.csv file contains
-at least one access line for that model.
+this script verifies that the module grants access to that model.
+
+Odoo 14.0-19.0: security/ir.model.access.csv
+Odoo 20.0: security/ir.access.csv permission rows (a group is required)
 
 Usage:
     python check_acls.py [path_to_module]
@@ -17,6 +19,7 @@ import argparse
 import ast
 import csv
 import os
+import re
 import sys
 
 
@@ -26,10 +29,32 @@ class AclChecker:
     def __init__(self, module_path):
         self.module_path = os.path.abspath(module_path)
         self.models_found = {}   # {model_name: file_path}
-        self.acl_models = set()  # model names covered in ir.model.access.csv
+        self.acl_models = set()  # model names covered by a permission row
+        self.broad_groups = {
+            "base.group_everyone",
+            "base.group_portal",
+            "base.group_public",
+        }
         self.errors = []
         self.warnings = []
         self.info = []
+        self.series = self._detect_series()
+        self.uses_ir_access = self.series == "20.0"
+
+    def _detect_series(self):
+        """Return the MAJOR.MINOR prefix from the module manifest, if any."""
+        manifest_path = os.path.join(self.module_path, "__manifest__.py")
+        if not os.path.isfile(manifest_path):
+            return None
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as handle:
+                manifest = ast.literal_eval(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            return None
+        if not isinstance(manifest, dict):
+            return None
+        match = re.match(r"^(\d+\.\d+)", str(manifest.get("version", "")))
+        return match.group(1) if match else None
 
     def check(self):
         """Run all ACL checks.
@@ -112,21 +137,47 @@ class AclChecker:
                 self.models_found[model_name] = rel_path
 
     def _parse_acl_files(self):
-        """Parse all ir.model.access.csv files in the module."""
+        """Parse access CSV files for the module series."""
         csv_found = False
+        expected_name = "ir.access.csv" if self.uses_ir_access else "ir.model.access.csv"
+        legacy_found = False
 
         for root, _dirs, files in os.walk(self.module_path):
             for filename in files:
-                if filename == "ir.model.access.csv":
+                if filename == expected_name:
                     csv_found = True
                     filepath = os.path.join(root, filename)
                     self._parse_acl_file(filepath)
+                elif self.uses_ir_access and filename == "ir.model.access.csv":
+                    legacy_found = True
 
         if not csv_found:
             self.errors.append(
-                "No 'ir.model.access.csv' file found in the module. "
+                f"No '{expected_name}' file found in the module. "
                 "Every module with models must define ACL entries."
             )
+        if legacy_found:
+            self.warnings.append(
+                "Odoo 20.0 modules load access from ir.access.csv. "
+                "ir.model.access.csv is leftover from the previous series."
+            )
+
+    def _row_grants_write(self, row):
+        """Return True when a permission row grants create, write, or unlink."""
+        if self.uses_ir_access:
+            operation = (row.get("operation") or "").strip().lower()
+            return any(letter in operation for letter in "cud")
+        for key in ("perm_write", "perm_create", "perm_unlink"):
+            value = str(row.get(key) or "").strip().lower()
+            if value in {"1", "true", "yes"}:
+                return True
+        return False
+
+    def _model_name_from_ref(self, model_ref):
+        """Normalize a CSV model reference to a dotted model name."""
+        if model_ref.startswith("model_"):
+            return model_ref[6:].replace("_", ".")
+        return model_ref
 
     def _parse_acl_file(self, filepath):
         """Parse a single ACL CSV file."""
@@ -141,16 +192,34 @@ class AclChecker:
                     if row_id.startswith("#"):
                         continue
 
-                    model_ref = (row.get("model_id:id") or "").strip()
+                    if self.uses_ir_access:
+                        model_ref = (
+                            row.get("model_id") or row.get("model_id:id") or ""
+                        ).strip()
+                        group_ref = (
+                            row.get("group_id/id") or row.get("group_id:id") or ""
+                        ).strip()
+                    else:
+                        model_ref = (row.get("model_id:id") or "").strip()
+                        group_ref = (row.get("group_id:id") or "").strip()
 
                     if not model_ref or model_ref.startswith("#"):
                         continue
 
-                    # model_id:id format is "model_sale_order_line"
-                    # Convert back to "sale.order.line"
-                    if model_ref.startswith("model_"):
-                        model_name = model_ref[6:].replace("_", ".")
-                        self.acl_models.add(model_name)
+                    # 20.0 restriction rows have no group and never grant access.
+                    if self.uses_ir_access and not group_ref:
+                        continue
+
+                    if group_ref in self.broad_groups and self._row_grants_write(
+                        row
+                    ):
+                        self.errors.append(
+                            f"Access row grants create, write, or unlink on "
+                            f"'{self._model_name_from_ref(model_ref)}' to "
+                            f"{group_ref}."
+                        )
+
+                    self.acl_models.add(self._model_name_from_ref(model_ref))
 
         except (OSError, csv.Error) as e:
             self.warnings.append(
@@ -170,13 +239,23 @@ class AclChecker:
                 missing.append((model_name, source_file))
 
         for model_name, source_file in missing:
+            model_under = model_name.replace(".", "_")
+            if self.uses_ir_access:
+                example = (
+                    f"access_{model_under}_user,{model_name}.user,"
+                    f"{model_name},base.group_user,cru,"
+                )
+                csv_name = "ir.access.csv"
+            else:
+                example = (
+                    f"access_{model_under}_user,{model_name}.user,"
+                    f"model_{model_under},base.group_user,1,1,1,0"
+                )
+                csv_name = "ir.model.access.csv"
             self.errors.append(
                 f"Model '{model_name}' (in {source_file}) has no ACL entry. "
-                f"Add a line to ir.model.access.csv:\n"
-                f"      access_{model_name.replace('.', '_')}_user,"
-                f"{model_name}.user,"
-                f"model_{model_name.replace('.', '_')},"
-                f"base.group_user,1,1,1,0"
+                f"Add a line to {csv_name}:\n"
+                f"      {example}"
             )
 
         # ACL entries for models not in this module's code (unusual, not an error)
@@ -261,7 +340,10 @@ class AclChecker:
 def main():
     """Main entry point."""
     parser = argparse.ArgumentParser(
-        description="Check that all models have ACL entries in ir.model.access.csv.",
+        description=(
+            "Check that all models have ACL entries in ir.model.access.csv "
+            "(14.0-19.0) or ir.access.csv (20.0)."
+        ),
     )
     parser.add_argument(
         "path",

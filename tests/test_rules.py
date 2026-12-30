@@ -132,6 +132,102 @@ class TestCheckRules(unittest.TestCase):
             self.assertEqual(payload["summary"]["errors"], 0)
             self.assertGreaterEqual(payload["summary"]["warnings"], 1)
 
+    def test_odoo_20_company_model_without_restriction_is_error(self):
+        model_src = (
+            "from odoo import fields, models\n\n"
+            "class DemoCompany(models.Model):\n"
+            '    _name = "demo.company"\n'
+            '    _description = "Demo Company"\n'
+            '    company_id = fields.Many2one("res.company")\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(tmp, model_src)
+            (module / "__manifest__.py").write_text(
+                "{'name': 'Demo Rules', 'version': '20.0.1.0.0', 'depends': ['base']}\n"
+            )
+            (module / "security" / "ir.access.csv").write_text(
+                "id,name,model_id,group_id/id,operation,domain\n"
+                "access_demo_company,demo.company,demo.company,base.group_user,crud,\n"
+            )
+            result, payload = self._json_report(module)
+            errors = self._findings(payload, severity="ERROR", needle="demo.company")
+            self.assertTrue(errors, payload)
+            self.assertEqual(result.returncode, 1)
+
+    def test_odoo_20_company_restriction_row_passes(self):
+        model_src = (
+            "from odoo import fields, models\n\n"
+            "class DemoCompany(models.Model):\n"
+            '    _name = "demo.company"\n'
+            '    _description = "Demo Company"\n'
+            '    company_id = fields.Many2one("res.company")\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(tmp, model_src)
+            (module / "__manifest__.py").write_text(
+                "{'name': 'Demo Rules', 'version': '20.0.1.0.0', 'depends': ['base']}\n"
+            )
+            (module / "security" / "ir.access.csv").write_text(
+                "id,name,model_id,group_id/id,operation,domain\n"
+                "access_demo_company,demo.company,demo.company,base.group_user,crud,\n"
+                'demo_company_rule,Demo company,demo.company,,crud,'
+                '"[(\'company_id\', \'in\', company_ids)]"\n'
+            )
+            result, payload = self._json_report(module)
+            self.assertEqual(result.returncode, 0, payload)
+            self.assertTrue(payload["summary"]["success"])
+            self.assertEqual(payload["summary"]["errors"], 0)
+
+    def test_odoo_20_restriction_without_domain_is_error(self):
+        model_src = (
+            "from odoo import fields, models\n\n"
+            "class DemoCompany(models.Model):\n"
+            '    _name = "demo.company"\n'
+            '    _description = "Demo Company"\n'
+            '    company_id = fields.Many2one("res.company")\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            module = self._write_module(tmp, model_src)
+            (module / "__manifest__.py").write_text(
+                "{'name': 'Demo Rules', 'version': '20.0.1.0.0', 'depends': ['base']}\n"
+            )
+            (module / "security" / "ir.access.csv").write_text(
+                "id,name,model_id,group_id/id,operation,domain\n"
+                "access_demo_company,demo.company,demo.company,base.group_user,crud,\n"
+                "demo_company_rule,Demo company,demo.company,,crud,\n"
+            )
+            result, payload = self._json_report(module)
+            errors = self._findings(payload, severity="ERROR", needle="domain")
+            self.assertTrue(errors, payload)
+            self.assertEqual(result.returncode, 1)
+
+    def test_scaffold_20_passes_rule_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(SCAFFOLD),
+                    "--name",
+                    "demo_skill",
+                    "--title",
+                    "Demo Skill",
+                    "--version",
+                    "20.0",
+                    "--models",
+                    "demo.skill.record",
+                    "--output",
+                    tmp,
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            module = Path(tmp) / "demo_skill"
+            result, payload = self._json_report(module)
+            self.assertEqual(result.returncode, 0, payload)
+            self.assertTrue(payload["summary"]["success"])
+            self.assertEqual(payload["summary"]["errors"], 0)
+
     def test_scaffold_18_passes_without_global_warning(self):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run(

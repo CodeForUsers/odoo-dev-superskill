@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Customer Portal Templates — Odoo 16.0-20.0 -->
+<!-- Customer Portal Templates — Odoo 14.0-20.0 -->
 <!-- Replace all {{ placeholders }} with actual values. -->
 <!-- Must be loaded in the 'data' section of __manifest__.py -->
 <odoo>
